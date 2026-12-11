@@ -1,0 +1,176 @@
+[
+  {
+    "job": 1,
+    "job_text": "Installera fyra jordade dubbeluttag ovanför köksbänken, ett uttag till diskmaskinen och ett uttag till kylskåpet. Dra totalt 25 meter kabel.",
+    "segments": [
+      "Montera ett jordat dubbeluttag ovanför köksbänken",
+      "Montera ett jordat dubbeluttag ovanför köksbänken",
+      "Montera ett jordat dubbeluttag ovanför köksbänken",
+      "Montera ett jordat dubbeluttag ovanför köksbänken",
+      "Montera ett jordat uttag till diskmaskinen",
+      "Montera ett jordat uttag till kylskåpet",
+      "Dra 25 meter kabel till nya uttag"
+    ]
+  },
+  {
+    "job": 2,
+    "job_text": "Byt befintlig elcentral till en ny normcentral med 36 moduler, två jordfelsbrytare, tolv 10 amperes automatsäkringar och fyra 16 amperes automatsäkringar.",
+    "segments": [
+      "Demontera befintlig elcentral",
+      "Montera ny normcentral med plats för 36 moduler",
+      "Installera två jordfelsbrytare i normcentral",
+      "Installera tolv automatsäkringar 10A i normcentral",
+      "Installera fyra automatsäkringar 16A i normcentral"
+    ]
+  },
+  {
+    "job": 3,
+    "job_text": "Dra 20 meter VP-rör 16 millimeter infällt i vägg, montera fem apparatdosor, fyra dubbeluttag och en strömbrytare. Dra 60 meter FK 1,5.",
+    "segments": [
+      "Dra 20 meter VP-rör 16 mm infällt i vägg",
+      "Montera fem apparatdosor",
+      "Montera fyra dubbeluttag",
+      "Montera en strömbrytare",
+      "Dra 60 meter FK 1,5"
+    ]
+  },
+  {
+    "job": 4,
+    "job_text": "Byt två trasiga vägguttag i köket, montera en ny dimmer i vardagsrummet, dra sex meter kabelkanal och installera ett extra uttag i hallen. Räkna även med en timmes felsökning av utomhusbelysningen.",
+    "segments": [
+      "Byt ut två trasiga vägguttag i köket",
+      "Montera en ny dimmer i vardagsrummet",
+      "Dra sex meter kabelkanal i hallen",
+      "Installera ett extra vägguttag i hallen",
+      "Utför felsökning av utomhusbelysningen"
+    ]
+  },
+  {
+    "job": 5,
+    "job_text": "30 meter FK brun blå och gulgrön en och en halva, 20 meter VP16, åtta apparatdosor, sex dubbla jordade uttag, två enkla uttag, en kronbrytare och en dimmer. Sen tio Wago trepoliga och ett paket dosclips.",
+    "segments": [
+      "Dra 30 meter FK-kabel 1,5 mm² brun, blå och gulgrön",
+      "Dra 20 meter VP16-rör",
+      "Montera åtta apparatdosor",
+      "Montera sex dubbla jordade uttag",
+      "Montera två enkla uttag",
+      "Montera en kronbrytare",
+      "Montera en dimmer",
+      "Installera tio trepoliga Wago-kopplingsklämmor",
+      "Montera ett paket dosclips"
+    ]
+  },
+  {
+    "job": 6,
+    "job_text": "50 meter EXQ tre gånger två och en halv, fyra dubbla utanpåliggande uttag, två IP44-brytare, sex LED-armaturer, 20 meter kabelkanal vit, fyra kopplingsdosor och ett paket klammer till kabeln. Behöver två B16-säkringar också.",
+    "segments": [
+      "Dra 50 meter EXQ 3G2,5 kabel",
+      "Montera fyra dubbla utanpåliggande vägguttag",
+      "Installera två IP44-brytare",
+      "Montera sex LED-armaturer",
+      "Montera 20 meter vit kabelkanal",
+      "Montera fyra kopplingsdosor",
+      "Fäst kabel med ett paket klammer",
+      "Installera två B16-säkringar"
+    ]
+  },
+  {
+    "job": 7,
+    "job_text": "En Hagercentral tre gånger tretton, två fyrpoliga jordfelsbrytare 40 ampere, åtta B10, sex B16, två trepoliga C16, en huvudbrytare 63 ampere, två fasskenor och lite ändskydd till dom. Fem meter RK sex kvadrat också.",
+    "segments": [
+      "Montera Hagercentral med tre rader för tretton moduler vardera",
+      "Installera två fyrpoliga jordfelsbrytare 40A i centralen",
+      "Montera åtta automatsäkringar B10 i centralen",
+      "Montera sex automatsäkringar B16 i centralen",
+      "Montera två trepoliga automatsäkringar C16 i centralen",
+      "Installera huvudbrytare 63A i centralen",
+      "Montera två fasskenor i centralen",
+      "Montera ändskydd till fasskenor i centralen",
+      "Dra fem meter RK 6 mm² kabel"
+    ]
+  },
+  {
+    "job": 8,
+    "job_text": "Tolv vita infällda spottar, tre dimmers, två trappbrytare, fyra vanliga strömbrytare, 50 meter flexrör sexton med FK i, tio apparatdosor, fyra takdosor och 20 stycken Wago fempoliga. Just det, tolv spotkåpor också.",
+    "segments": [
+      "Montera och koppla tolv infällda spottar",
+      "Montera tolv spotkåpor",
+      "Installera tre dimmers",
+      "Installera två trappbrytare",
+      "Installera fyra vanliga strömbrytare",
+      "Dra 50 meter flexrör 16 mm med FK-ledare",
+      "Montera tio apparatdosor",
+      "Montera fyra takdosor",
+      "Montera och koppla 20 stycken Wago fempoliga kopplingsklämmor"
+    ]
+  },
+  {
+    "job": 9,
+    "job_text": "Hundra meter kanal, 25 dubbeluttag, tio dubbla datauttag Cat6, två rullar nätverkskabel, 150 meter EXQ tre gånger två och en halv, åtta kopplingsdosor, 15 innerhörn och sex ytterhörn till kanalen. Tio ändstycken också.",
+    "segments": [
+      "Montera 100 meter kabelkanal",
+      "Montera 15 innerhörn till kabelkanal",
+      "Montera 6 ytterhörn till kabelkanal",
+      "Montera 10 ändstycken till kabelkanal",
+      "Montera 25 dubbeluttag",
+      "Montera 10 dubbla datauttag Cat6",
+      "Dra två rullar nätverkskabel",
+      "Dra 150 meter EXQ 3G2,5 kabel",
+      "Montera 8 kopplingsdosor"
+    ]
+  },
+  {
+    "job": 10,
+    "job_text": "En Easee laddbox med lastbalansering, 25 meter fem G sex, en liten normcentral tolv moduler, en trepolig C16, en fyrpolig jordfelsbrytare typ A, fyra utanpåliggande dubbeluttag, tio meter VP25 och 30 klammer till sexkvadratskabeln.",
+    "segments": [
+      "Installera Easee laddbox med lastbalansering",
+      "Dra 25 meter 5G6 kabel",
+      "Montera normcentral med 12 moduler",
+      "Installera trepolig C16 automatsäkring",
+      "Installera fyrpolig jordfelsbrytare typ A",
+      "Montera fyra utanpåliggande dubbeluttag",
+      "Dra 10 meter VP25 rör",
+      "Montera 30 klammer för 6 mm² kabel"
+    ]
+  },
+  {
+    "job": 11,
+    "job_text": "Jag behöver fyra Exxact dubbeluttag vita, tre trappbrytare, två kron, en kors, två universaldimmers, fem förhöjningsramar, tre dubbelramar och en trippelram. Släng med 15 meter kabelkanal 16 gånger 16 och 25 meter EXQ en och en halv också.",
+    "segments": [
+      "Montera fyra Exxact dubbeluttag vita",
+      "Installera tre trappbrytare",
+      "Installera två kronbrytare",
+      "Installera en korsbrytare",
+      "Installera två universaldimmers",
+      "Montera fem förhöjningsramar",
+      "Montera tre dubbelramar",
+      "Montera en trippelram",
+      "Montera 15 meter kabelkanal 16x16 mm",
+      "Dra 25 meter EXQ 1,5 mm² kabel"
+    ]
+  },
+  {
+    "job": 12,
+    "job_text": "Vi kör 200 meter VP16, 50 meter tjugorör, tre rullar FK brun, tre blå och tre gulgröna en och en halva. Sen 35 apparatdosor, åtta takdosor, 25 dubbla uttag, fyra enkla, sex trappbrytare, fyra kronbrytare, fem dimmers, 18 infällda spottar, tio dubbelramar och fyra trippelramar. Behöver även en hundrapack Wago trepoliga och en femtiopack fempoliga. Lägg till fem dubbeluttag till förresten.",
+    "segments": [
+      "Dra 200 meter VP16-rör",
+      "Dra 50 meter 20 mm rör",
+      "Dra tre rullar FK brun 1,5 mm²",
+      "Dra tre rullar FK blå 1,5 mm²",
+      "Dra tre rullar FK gulgrön 1,5 mm²",
+      "Montera 35 apparatdosor",
+      "Montera åtta takdosor",
+      "Montera 25 dubbla vägguttag",
+      "Montera fyra enkla vägguttag",
+      "Montera sex trappbrytare",
+      "Montera fyra kronbrytare",
+      "Montera fem dimmers",
+      "Montera 18 infällda spottar",
+      "Montera tio dubbelramar",
+      "Montera fyra trippelramar",
+      "Installera hundrapack Wago trepoliga kopplingsklämmor",
+      "Installera femtiopack Wago fempoliga kopplingsklämmor",
+      "Montera fem extra dubbla vägguttag"
+    ]
+  }
+]
