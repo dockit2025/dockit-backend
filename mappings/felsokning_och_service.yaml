@@ -363,8 +363,9 @@ tasks:
       - "märka upp grupper"
     time_source: "manual"
     atl_refs: []
-    manual_time_minutes_per_unit: 60
+    manual_time_minutes_per_unit: 5
+    manual_time_setup_minutes: 15
     pricing_source: "manual"
     material_suggestions: []
-    notes: "Byte av en eller flera automatsäkringar/dvärgbrytare samt eventuell märkning av grupper i elcentral."
+    notes: "Byte av en eller flera automatsäkringar/dvärgbrytare samt eventuell märkning av grupper i elcentral. Tid: 15 min fast per rad + 5 min per säkring."
 

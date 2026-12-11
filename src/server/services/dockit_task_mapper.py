@@ -69,6 +69,7 @@ class MatchedTask:
 
     time_source: str = "manual"  # "atl" eller "manual"
     manual_time_minutes_per_unit: Optional[float] = None
+    manual_time_setup_minutes: Optional[float] = None
 
     # Rå ATL-träffar (precis som ATLLoader.search returnerar)
     atl_candidates: List[Dict[str, Any]] = field(default_factory=list)
@@ -341,6 +342,13 @@ def match_tasks_from_text(
             except Exception:
                 manual_time = None
 
+        setup_time = cfg.get("manual_time_setup_minutes")
+        if setup_time is not None:
+            try:
+                setup_time = float(setup_time)
+            except Exception:
+                setup_time = None
+
         mt = MatchedTask(
             task_id=str(task_id),
             label=str(cfg.get("label", task_id)),
@@ -348,6 +356,7 @@ def match_tasks_from_text(
             matched_patterns=matched_patterns,
             time_source=time_source,
             manual_time_minutes_per_unit=manual_time,
+            manual_time_setup_minutes=setup_time,
             pricing_source=pricing_source,
             material_suggestions=list(cfg.get("material_suggestions") or []),
             raw_config=cfg,

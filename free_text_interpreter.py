@@ -13,6 +13,7 @@ import yaml
 
 from src.services.atl_lookup import get_atl_time_minutes, get_atl_variant_options
 from src.services.task_library import load_all_tasks_from_mappings as load_all_tasks_from_mappings_shared
+from src.services.task_time import as_non_negative_float, total_task_minutes
 
 
 # ---------------------------------------------------------
@@ -345,8 +346,10 @@ def _propagate_same_distance_quantity(tasks: List[Dict[str, Any]]) -> List[Dict[
             if prev_qty and prev_qty > 1:
                 task["quantity"] = prev_qty
                 per_unit = task.get("time_minutes_per_unit")
-                if isinstance(per_unit, (int, float)):
-                    task["time_minutes_total"] = per_unit * prev_qty
+                setup = task.get("time_minutes_setup") or 0
+                if isinstance(per_unit, (int, float)) or setup:
+                    per = float(per_unit) if isinstance(per_unit, (int, float)) else 0.0
+                    task["time_minutes_total"] = total_task_minutes(per, prev_qty, setup)
 
         new_tasks.append(task)
 
@@ -363,10 +366,12 @@ def _build_task_result(
     matched_pattern: str,
     text_segment: str,
 ) -> Dict[str, Any]:
-    try:
-        manual_time_minutes_per_unit = float(task_def.get("manual_time_minutes_per_unit") or 0)
-    except Exception:
-        manual_time_minutes_per_unit = 0.0
+    manual_time_minutes_per_unit = as_non_negative_float(
+        task_def.get("manual_time_minutes_per_unit"),
+        0.0,
+    )
+    # Saknas fältet är setup 0. Räknas en gång per rad, bara när antal > 0.
+    setup_minutes = as_non_negative_float(task_def.get("manual_time_setup_minutes"), 0.0)
 
     time_source = (task_def.get("time_source") or "manual").lower()
 
@@ -407,7 +412,11 @@ def _build_task_result(
         default_quantity=1.0,
     )
 
-    time_minutes_total = manual_time_minutes_per_unit * quantity
+    time_minutes_total = total_task_minutes(
+        manual_time_minutes_per_unit,
+        quantity,
+        setup_minutes,
+    )
 
     atl_variant_options = None
     if atl_moment:
@@ -426,6 +435,7 @@ def _build_task_result(
         "quantity": quantity,
         "time_source": time_source,
         "time_minutes_per_unit": manual_time_minutes_per_unit,
+        "time_minutes_setup": setup_minutes,
         "time_minutes_total": time_minutes_total,
         "materials": task_def.get("materials", []),
         "atl_moment": atl_moment,
@@ -444,6 +454,8 @@ def build_task_result(
     """
     Publik ingång till samma task-resultat som interpret_free_text lägger i tasks[].
     Äger manuell tid och ATL-uppslag (time_minutes_per_unit / time_minutes_total).
+    Total tid = manual_time_setup_minutes + tid per enhet × antal.
+    Setup räknas en gång per rad och bara när antal > 0. Saknas fältet är det 0.
     """
     return _build_task_result(
         task_def=task_def,

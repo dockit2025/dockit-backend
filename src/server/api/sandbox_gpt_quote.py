@@ -21,6 +21,7 @@ from src.server.api.sandbox import verify_admin_key
 from src.server.db.session import get_session
 from src.server.schemas.quote import QuoteDraftIn
 from src.services.quote_service import make_draft
+from src.services.task_time import total_task_minutes
 
 
 class GPTToQuoteDraftRequest(BaseModel):
@@ -55,8 +56,10 @@ def build_interpretation_from_gpt_matches(
 
     Tid per enhet (manuell eller ATL) och task-fälten byggs av
     free_text_interpreter.build_task_result så att tidslogiken inte dupliceras.
-    Material skickas vidare orörda (ref, quantity_per_unit, ...); make_draft räknar
-    quantity_per_unit x task-quantity själv, precis som för fri text.
+    GPT-antalet ersätter det tolkade antalet, och totaltiden räknas om med
+    samma formel: setup en gång + tid per enhet × antal.
+    Material skickas vidare orörda (ref, quantity_per_unit, sales_length_m, ...);
+    make_draft räknar mängden själv, precis som för fri text.
     """
     from free_text_interpreter import build_task_result
 
@@ -100,9 +103,10 @@ def build_interpretation_from_gpt_matches(
 
         entry = build_task_result(task_def=task_def, matched_pattern="", text_segment=stx)
         per_unit = float(entry.get("time_minutes_per_unit") or 0.0)
+        setup = float(entry.get("time_minutes_setup") or 0.0)
         entry["matched_pattern"] = "gpt_match"
         entry["quantity"] = quantity
-        entry["time_minutes_total"] = per_unit * quantity
+        entry["time_minutes_total"] = total_task_minutes(per_unit, quantity, setup)
         entry["segment_id"] = sid
         entry["match_source"] = "gpt"
         entry["confidence"] = m.get("confidence")

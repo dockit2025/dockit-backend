@@ -7,6 +7,7 @@ tid i timmar per task, baserat på:
 
 - time_source == "manual" -> manual_time_minutes_per_unit
 - time_source == "atl"    -> ATL-rad(er) med time_h_per_unit
+- manual_time_setup_minutes läggs till en gång när antal > 0 (saknas = 0)
 
 Inga gissningar:
 - Vi väljer alltid den första ATL-raden med ett giltigt numeriskt värde
@@ -18,6 +19,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from typing import Any, Dict, Optional, List
+
+from src.services.task_time import total_task_minutes
 
 from .dockit_task_mapper import MatchedTask
 
@@ -87,6 +90,8 @@ def compute_time_for_task(
           välj första kandidat med giltig time_h_per_unit (ej NaN),
           time_h_per_unit = den kandidatens time_h_per_unit
       - Annars: time_h_per_unit = None, time_h_total = None
+      - Om tid per enhet kunde räknas och antal > 0 läggs
+        manual_time_setup_minutes till en gång (saknas = 0).
     """
     qty = float(quantity) if quantity is not None else 1.0
     if qty < 0:
@@ -117,7 +122,8 @@ def compute_time_for_task(
     if time_h_per_unit is None:
         time_h_total = None
     else:
-        time_h_total = time_h_per_unit * qty
+        setup_minutes = task.manual_time_setup_minutes or 0.0
+        time_h_total = total_task_minutes(time_h_per_unit * 60.0, qty, setup_minutes) / 60.0
 
     return TaskTimeResult(
         task_id=task.task_id,

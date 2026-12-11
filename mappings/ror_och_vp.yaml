@@ -14,6 +14,7 @@ tasks:
   - ref: KANAL-PLAST
     description: Plastkanal/list för utanpåliggande kabel (m)
     quantity_per_unit: 1
+    sales_length_m: 2
   - ref: EKLK-3G1.5
     description: Kabel 3G1,5 i list (m)
     quantity_per_unit: 1
@@ -235,14 +236,16 @@ tasks:
   - ref: KANAL-PLAST
     description: Kabelkanal plast
     quantity_per_unit: 1
+    sales_length_m: 2
   - ref: EKLK-3G1.5
     description: Kabel 3G1,5 i kanal
     quantity_per_unit: 1
   notes: 'Tiden hämtas från ATL-momentet "Kanal – plast"
 
-    (ca 9,6 min/m i våra tester).
+    (ca 9,6 min/m i våra tester). Arbetstid räknas per meter.
 
-    Material per meter: 1 m kanal + 1 m EKLK 3G1,5.
+    KANAL-PLAST säljs i längder om 2 m och antalet avrundas uppåt till hela st.
+    EKLK 3G1,5 räknas fortfarande per meter.
 
     '
   task_id: dra_kabelkanal_vagg

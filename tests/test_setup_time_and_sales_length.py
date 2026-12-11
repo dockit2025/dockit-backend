@@ -1,0 +1,370 @@
+"""
+Setup-tid (en gång per uppgiftsrad) och försäljningslängd för kanal/list.
+
+Ägarens värden 2026-12-11:
+  automatsäkring: 15 min + 5 min/st
+  ny jordfelsbrytare: 30 min + 20 min/st
+  byta jordfelsbrytare: 20 min + 15 min/st
+  KANAL-PLAST: säljs i 2 m, arbetstid fortfarande per meter
+"""
+from __future__ import annotations
+
+from typing import Any, Dict
+from unittest.mock import patch
+
+import pytest
+
+from free_text_interpreter import (
+    _propagate_same_distance_quantity,
+    build_task_result,
+    interpret_free_text,
+)
+from src.server.schemas.quote import QuoteDraftIn
+from src.server.services.dockit_task_mapper import MatchedTask
+from src.server.services.dockit_task_time_calc import compute_time_for_task
+from src.services import quote_service
+from src.services.quote_service import _build_material_lines_from_interpretation, make_draft
+from src.services.task_library import load_all_tasks_from_mappings
+from src.services.task_time import quantity_for_sales_length, total_task_minutes
+
+
+def _task(task_id: str) -> Dict[str, Any]:
+    matches = [t for t in load_all_tasks_from_mappings() if t.get("task_id") == task_id]
+    assert len(matches) == 1, task_id
+    return matches[0]
+
+
+def _material(lines, ref: str) -> Dict[str, Any]:
+    found = [line for line in lines if line.get("ref") == ref]
+    assert len(found) == 1, ref
+    return found[0]
+
+
+# ---------------------------------------------------------------------------
+# Formeln
+# ---------------------------------------------------------------------------
+def test_total_time_is_setup_plus_per_unit_and_setup_is_once():
+    assert total_task_minutes(5, 1, 15) == pytest.approx(20)
+    assert total_task_minutes(5, 5, 15) == pytest.approx(40)
+    assert total_task_minutes(5, 10, 15) == pytest.approx(65)
+
+
+def test_missing_or_invalid_setup_counts_as_zero():
+    assert total_task_minutes(30, 3, None) == pytest.approx(90)
+    assert total_task_minutes(30, 3, "") == pytest.approx(90)
+    assert total_task_minutes(30, 3, "nej") == pytest.approx(90)
+    assert total_task_minutes(30, 3, -5) == pytest.approx(90)
+
+
+def test_setup_is_not_counted_when_quantity_is_not_positive():
+    assert total_task_minutes(5, 0, 15) == 0
+    assert total_task_minutes(5, -2, 15) == 0
+
+
+def test_sales_length_rounds_meters_up_to_pieces():
+    assert quantity_for_sales_length(9, 2) == (5.0, "st")
+    assert quantity_for_sales_length(10, 2) == (5.0, "st")
+    assert quantity_for_sales_length(2, 2) == (1.0, "st")
+    assert quantity_for_sales_length(4, 2) == (2.0, "st")
+    assert quantity_for_sales_length(2.0000000002, 2) == (1.0, "st")
+
+
+def test_missing_sales_length_leaves_meters_unchanged():
+    assert quantity_for_sales_length(9, None) == (9.0, None)
+    assert quantity_for_sales_length(9, 0) == (9.0, None)
+    assert quantity_for_sales_length(9, "två") == (9.0, None)
+
+
+# ---------------------------------------------------------------------------
+# Fri text: ägarens tider
+# ---------------------------------------------------------------------------
+@pytest.mark.parametrize(
+    "text, quantity, minutes",
+    [
+        ("byta en automatsäkring", 1, 20),
+        ("byta 5 automatsäkringar", 5, 40),
+        ("byta 10 automatsäkringar", 10, 65),
+    ],
+)
+def test_circuit_breaker_time_from_free_text(text, quantity, minutes):
+    result = interpret_free_text(text)
+    tasks = result["tasks"]
+    assert len(tasks) == 1
+    task = tasks[0]
+    assert task["task_id"] == "byta_automatsakringar"
+    assert task["quantity"] == pytest.approx(quantity)
+    assert task["time_minutes_per_unit"] == pytest.approx(5)
+    assert task["time_minutes_setup"] == pytest.approx(15)
+    assert task["time_minutes_total"] == pytest.approx(minutes)
+    assert result["totals"]["total_time_minutes"] == pytest.approx(minutes)
+
+
+@pytest.mark.parametrize(
+    "text, task_id, quantity, minutes",
+    [
+        ("installera jordfelsbrytare", "installera_jordfelsbrytare", 1, 50),
+        ("installera 2 jordfelsbrytare", "installera_jordfelsbrytare", 2, 70),
+        ("byta jordfelsbrytare", "byta_jordfelsbrytare", 1, 35),
+        ("byta 2 jordfelsbrytare", "byta_jordfelsbrytare", 2, 50),
+    ],
+)
+def test_rcd_time_from_free_text(text, task_id, quantity, minutes):
+    result = interpret_free_text(text)
+    assert len(result["tasks"]) == 1
+    task = result["tasks"][0]
+    assert task["task_id"] == task_id
+    assert task["quantity"] == pytest.approx(quantity)
+    assert task["time_minutes_total"] == pytest.approx(minutes)
+
+
+def test_same_distance_quantity_keeps_setup_once():
+    tasks = _propagate_same_distance_quantity(
+        [
+            {
+                "task_id": "forsta",
+                "category": "ror_och_vp",
+                "text_segment": "lägga 10 meter kabel i list",
+                "quantity": 10,
+                "time_minutes_per_unit": 5,
+                "time_minutes_setup": 15,
+                "time_minutes_total": 65,
+            },
+            {
+                "task_id": "andra",
+                "category": "ror_och_vp",
+                "text_segment": "samma sträcka igen",
+                "quantity": 1,
+                "time_minutes_per_unit": 5,
+                "time_minutes_setup": 15,
+                "time_minutes_total": 20,
+            },
+        ]
+    )
+    assert tasks[1]["quantity"] == pytest.approx(10)
+    assert tasks[1]["time_minutes_total"] == pytest.approx(65)
+
+
+def test_build_task_result_without_setup_field_is_unchanged():
+    task = build_task_result(
+        {
+            "task_id": "utan_setup",
+            "label": "Utan setup",
+            "time_source": "manual",
+            "manual_time_minutes_per_unit": 30,
+            "materials": [],
+        },
+        matched_pattern="vägguttag",
+        text_segment="byta tre vägguttag",
+    )
+    assert task["quantity"] == pytest.approx(3)
+    assert task["time_minutes_setup"] == 0
+    assert task["time_minutes_total"] == pytest.approx(90)
+
+
+def test_setup_is_skipped_when_detected_quantity_is_zero(monkeypatch):
+    monkeypatch.setattr(
+        "free_text_interpreter._detect_quantity_from_context",
+        lambda *args, **kwargs: 0.0,
+    )
+    task = build_task_result(
+        {
+            "task_id": "med_setup",
+            "label": "Med setup",
+            "time_source": "manual",
+            "manual_time_minutes_per_unit": 5,
+            "manual_time_setup_minutes": 15,
+            "materials": [],
+        },
+        matched_pattern="med setup",
+        text_segment="med setup",
+    )
+    assert task["quantity"] == 0
+    assert task["time_minutes_total"] == 0
+
+
+# ---------------------------------------------------------------------------
+# Kanal/list: material i hela längder, arbete per meter
+# ---------------------------------------------------------------------------
+@pytest.mark.parametrize(
+    "text, task_id, meters, labour_minutes",
+    [
+        ("lägga 9 meter kabel i list", "lagga_kabel_i_list", 9, 45),
+        ("lägga 10 meter kabel i list", "lagga_kabel_i_list", 10, 50),
+        ("dra 9m kabelkanal på vägg", "dra_kabelkanal_vagg", 9, 86.4),
+        ("dra 10m kabelkanal på vägg", "dra_kabelkanal_vagg", 10, 96.0),
+    ],
+)
+def test_trunking_labour_stays_per_metre_and_channel_is_sold_in_lengths(text, task_id, meters, labour_minutes):
+    result = interpret_free_text(text)
+    assert [t["task_id"] for t in result["tasks"]] == [task_id]
+    task = result["tasks"][0]
+    assert task["quantity"] == pytest.approx(meters)
+    assert task["time_minutes_total"] == pytest.approx(labour_minutes)
+
+    lines = _build_material_lines_from_interpretation({"tasks": [task]})
+    channel = _material(lines, "KANAL-PLAST")
+    cable = _material(lines, "EKLK-3G1.5")
+    assert channel["qty"] == pytest.approx(5)
+    assert channel["unit"] == "st"
+    assert cable["qty"] == pytest.approx(meters)
+    assert "unit" not in cable
+
+
+def test_explicit_material_quantity_is_not_converted_by_sales_length():
+    lines = _build_material_lines_from_interpretation(
+        {
+            "tasks": [
+                {
+                    "quantity": 9,
+                    "materials": [
+                        {"ref": "KANAL-PLAST", "quantity": 3, "sales_length_m": 2},
+                    ],
+                }
+            ]
+        }
+    )
+    assert lines[0]["qty"] == pytest.approx(3)
+    assert "unit" not in lines[0]
+
+
+def test_quote_draft_uses_breaker_time_and_trunking_pieces():
+    breaker = interpret_free_text("byta 10 automatsäkringar")
+    trunking = interpret_free_text("lägga 9 meter kabel i list")
+    interpretation = {
+        "free_text": "byta 10 automatsäkringar. lägga 9 meter kabel i list",
+        "tasks": breaker["tasks"] + trunking["tasks"],
+        "totals": {},
+        "meta": {},
+        "missing_segments": [],
+    }
+    payload = QuoteDraftIn(
+        customer_name="Testkund",
+        customer_email="test@example.com",
+        job_summary=interpretation["free_text"],
+        lines=[],
+        apply_rot=False,
+    )
+    with patch.object(quote_service, "get_price", return_value=10.0):
+        draft = make_draft(payload=payload, session=object(), interpretation_override=interpretation)
+
+    work = {line["ref"]: line for line in draft["lines"] if line["kind"] == "work"}
+    assert work["byta_automatsakringar"]["qty"] == pytest.approx(65 / 60)
+    assert work["lagga_kabel_i_list"]["qty"] == pytest.approx(45 / 60)
+
+    channel = _material(draft["lines"], "KANAL-PLAST")
+    cable = _material(draft["lines"], "EKLK-3G1.5")
+    assert channel["qty"] == pytest.approx(5)
+    assert channel["unit"] == "st"
+    assert cable["qty"] == pytest.approx(9)
+
+
+# ---------------------------------------------------------------------------
+# GPT-vägen räknar om tiden när antalet kommer från matchningen
+# ---------------------------------------------------------------------------
+def test_gpt_quantity_override_includes_setup_once():
+    from src.server.api.sandbox_gpt_quote import build_interpretation_from_gpt_matches
+
+    task = _task("byta_automatsakringar")
+    interpretation, unmatched = build_interpretation_from_gpt_matches(
+        job_text="byta automatsäkringar",
+        segments=[{"segment_id": "s1", "segment_text": "byta automatsäkringar"}],
+        matches=[
+            {
+                "segment_id": "s1",
+                "segment_text": "byta automatsäkringar",
+                "matched_task_id": "byta_automatsakringar",
+                "quantity": 10,
+            }
+        ],
+        all_tasks=[task],
+    )
+    assert unmatched == []
+    built = interpretation["tasks"][0]
+    assert built["quantity"] == pytest.approx(10)
+    assert built["time_minutes_total"] == pytest.approx(65)
+    assert interpretation["totals"]["total_time_minutes"] == pytest.approx(65)
+
+
+def test_gpt_trunking_keeps_metre_labour_and_piece_material():
+    from src.server.api.sandbox_gpt_quote import build_interpretation_from_gpt_matches
+
+    task = _task("lagga_kabel_i_list")
+    interpretation, _unmatched = build_interpretation_from_gpt_matches(
+        job_text="lägga kabel i list",
+        segments=[{"segment_id": "s1", "segment_text": "lägga kabel i list"}],
+        matches=[
+            {
+                "segment_id": "s1",
+                "segment_text": "lägga kabel i list",
+                "matched_task_id": "lagga_kabel_i_list",
+                "quantity": 10,
+            }
+        ],
+        all_tasks=[task],
+    )
+    built = interpretation["tasks"][0]
+    assert built["time_minutes_total"] == pytest.approx(50)
+    lines = _build_material_lines_from_interpretation(interpretation)
+    assert _material(lines, "KANAL-PLAST")["qty"] == pytest.approx(5)
+    assert _material(lines, "KANAL-PLAST")["unit"] == "st"
+    assert _material(lines, "EKLK-3G1.5")["qty"] == pytest.approx(10)
+
+
+# ---------------------------------------------------------------------------
+# Material-läget har egna schabloner. Setup läggs på dem, utan att byta tid/enhet.
+# Uppgifter som inte finns i schablonen får fortfarande ingen tid.
+# ---------------------------------------------------------------------------
+def test_material_draft_schablon_is_unchanged_without_setup():
+    assert quote_service._estimate_task_time_minutes("lagga_kabel_i_list", 9) == pytest.approx(45)
+    assert quote_service._estimate_task_time_minutes("lagga_kabel_i_list", 10) == pytest.approx(50)
+    assert quote_service._estimate_task_time_minutes("dra_kabelkanal_vagg", 9) == pytest.approx(45)
+    assert quote_service._estimate_task_time_minutes("dra_kabelkanal_vagg", 10) == pytest.approx(50)
+    assert quote_service._estimate_task_time_minutes("byta_automatsakringar", 10) == 0
+
+
+def test_material_draft_adds_mapping_setup_once(monkeypatch):
+    monkeypatch.setattr(
+        quote_service,
+        "_setup_minutes_by_task_id",
+        lambda: {"lagga_kabel_i_list": 15.0},
+    )
+    assert quote_service._estimate_task_time_minutes("lagga_kabel_i_list", 9) == pytest.approx(60)
+    assert quote_service._estimate_task_time_minutes("lagga_kabel_i_list", 0) == 0
+
+
+def test_legacy_time_calc_adds_setup_once_per_line():
+    task = MatchedTask(
+        task_id="byta_automatsakringar",
+        label="Byta automatsäkringar",
+        category=None,
+        time_source="manual",
+        manual_time_minutes_per_unit=5,
+        manual_time_setup_minutes=15,
+    )
+    assert compute_time_for_task(task, quantity=10).time_h_total == pytest.approx(65 / 60)
+    assert compute_time_for_task(task, quantity=0).time_h_total == 0
+
+    without_setup = MatchedTask(
+        task_id="utan",
+        label="Utan",
+        category=None,
+        time_source="manual",
+        manual_time_minutes_per_unit=30,
+    )
+    assert compute_time_for_task(without_setup, quantity=2).time_h_total == pytest.approx(1.0)
+
+
+def test_tasks_that_were_not_confirmed_keep_their_time():
+    # Ingen egen uppgift för "installera ny säkring i befintlig central".
+    # byta_dvargbrytare är byte av en enstaka dvärgbrytare och ska vara orörd.
+    single = _task("byta_dvargbrytare")
+    assert single["manual_time_minutes_per_unit"] == 25
+    assert "manual_time_setup_minutes" not in single
+
+    cable = _task("lagga_kabel_i_list")
+    assert cable["manual_time_minutes_per_unit"] == 5
+    channel = next(m for m in cable["materials"] if m["ref"] == "KANAL-PLAST")
+    cable_row = next(m for m in cable["materials"] if m["ref"] == "EKLK-3G1.5")
+    assert channel["sales_length_m"] == 2
+    assert channel["quantity_per_unit"] == 1
+    assert "sales_length_m" not in cable_row
