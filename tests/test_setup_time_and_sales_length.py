@@ -188,8 +188,8 @@ def test_setup_is_skipped_when_detected_quantity_is_zero(monkeypatch):
 @pytest.mark.parametrize(
     "text, task_id, meters, labour_minutes",
     [
-        ("lägga 9 meter kabel i list", "lagga_kabel_i_list", 9, 45),
-        ("lägga 10 meter kabel i list", "lagga_kabel_i_list", 10, 50),
+        ("lägga 9 meter kabel i list", "lagga_kabel_i_list", 9, 43.2),
+        ("lägga 10 meter kabel i list", "lagga_kabel_i_list", 10, 48),
         ("dra 9m kabelkanal på vägg", "dra_kabelkanal_vagg", 9, 86.4),
         ("dra 10m kabelkanal på vägg", "dra_kabelkanal_vagg", 10, 96.0),
     ],
@@ -249,7 +249,7 @@ def test_quote_draft_uses_breaker_time_and_trunking_pieces():
 
     work = {line["ref"]: line for line in draft["lines"] if line["kind"] == "work"}
     assert work["byta_automatsakringar"]["qty"] == pytest.approx(65 / 60)
-    assert work["lagga_kabel_i_list"]["qty"] == pytest.approx(45 / 60)
+    assert work["lagga_kabel_i_list"]["qty"] == pytest.approx(43.2 / 60)
 
     channel = _material(draft["lines"], "KANAL-PLAST")
     cable = _material(draft["lines"], "EKLK-3G1.5")
@@ -303,7 +303,7 @@ def test_gpt_trunking_keeps_metre_labour_and_piece_material():
         all_tasks=[task],
     )
     built = interpretation["tasks"][0]
-    assert built["time_minutes_total"] == pytest.approx(50)
+    assert built["time_minutes_total"] == pytest.approx(48)
     lines = _build_material_lines_from_interpretation(interpretation)
     assert _material(lines, "KANAL-PLAST")["qty"] == pytest.approx(5)
     assert _material(lines, "KANAL-PLAST")["unit"] == "st"
@@ -388,12 +388,62 @@ def test_ny_automatsakring_pattern_belongs_to_the_new_task():
     assert installed["_mapping_file"] == "felsokning_och_service.yaml"
 
 
-def test_tasks_that_were_not_confirmed_keep_their_time():
+def test_list_and_channel_stay_separate_by_size():
+    small_phrases = [
+        "ellist",
+        "lägga ellist",
+        "sätta upp ellist",
+        "montera ellist",
+        "fästlist",
+        "minikanal",
+        "dra i minikanal",
+        "10 meter list",
+        "16x16",
+        "dra 16x16 kabelkanal",
+    ]
+    for text in small_phrases:
+        tasks = interpret_free_text(text)["tasks"]
+        assert [t["task_id"] for t in tasks] == ["lagga_kabel_i_list"], text
 
-    cable = _task("lagga_kabel_i_list")
-    assert cable["manual_time_minutes_per_unit"] == 5
-    channel = next(m for m in cable["materials"] if m["ref"] == "KANAL-PLAST")
-    cable_row = next(m for m in cable["materials"] if m["ref"] == "EKLK-3G1.5")
-    assert channel["sales_length_m"] == 2
-    assert channel["quantity_per_unit"] == 1
-    assert "sales_length_m" not in cable_row
+    listed = interpret_free_text("lägga 10 meter ellist")
+    assert listed["tasks"][0]["time_source"] == "atl"
+    assert listed["tasks"][0]["time_minutes_per_unit"] == pytest.approx(4.8)
+    assert listed["tasks"][0]["time_minutes_total"] == pytest.approx(48)
+
+    large_phrases = [
+        "kabelkanal",
+        "dra 10 meter kanal",
+        "sätta kabelkanal på vägg",
+    ]
+    for text in large_phrases:
+        tasks = interpret_free_text(text)["tasks"]
+        assert [t["task_id"] for t in tasks] == ["dra_kabelkanal_vagg"], text
+
+    channel = interpret_free_text("dra 10 meter kanal")
+    assert channel["tasks"][0]["time_source"] == "atl"
+    assert channel["tasks"][0]["time_minutes_per_unit"] == pytest.approx(9.6)
+    assert channel["tasks"][0]["time_minutes_total"] == pytest.approx(96)
+
+
+def test_list_and_channel_keep_same_material_refs_and_sales_length():
+    for task_id in ("lagga_kabel_i_list", "dra_kabelkanal_vagg"):
+        task = _task(task_id)
+        refs = [m["ref"] for m in task["materials"]]
+        assert refs == ["KANAL-PLAST", "EKLK-3G1.5"]
+        channel = next(m for m in task["materials"] if m["ref"] == "KANAL-PLAST")
+        cable_row = next(m for m in task["materials"] if m["ref"] == "EKLK-3G1.5")
+        assert channel["sales_length_m"] == 2
+        assert channel["quantity_per_unit"] == 1
+        assert "sales_length_m" not in cable_row
+
+    listed = _task("lagga_kabel_i_list")
+    assert listed["time_source"] == "atl"
+    assert listed["atl_refs"][0]["moment"] == (
+        "Ellist/fästlist med eller utan lock på vägg/tak inkl. kapning"
+    )
+    assert listed["atl_refs"][0]["variant"] == 0
+    assert listed["manual_time_minutes_per_unit"] == 4.8
+
+    large = _task("dra_kabelkanal_vagg")
+    assert large["atl_refs"][0]["moment"] == "Kanal – plast"
+    assert large["atl_refs"][0]["variant"] == 0

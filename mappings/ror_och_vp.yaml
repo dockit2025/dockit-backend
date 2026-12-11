@@ -8,8 +8,42 @@ tasks:
   - lägga list till uttag
   - lägga list med kabel
   - lägga kabel i list
-  time_source: manual
-  manual_time_minutes_per_unit: 5
+  - list
+  - ellist
+  - fästlist
+  - minikanal
+  - lägga ellist
+  - sätta upp ellist
+  - montera ellist
+  - lägga fästlist
+  - sätta upp fästlist
+  - montera fästlist
+  - lägga minikanal
+  - sätta upp minikanal
+  - montera minikanal
+  - dra i minikanal
+  - 16x16
+  - 16 x 16
+  - 16×16
+  - 16x16 list
+  - 16x16 ellist
+  - 16x16 minikanal
+  - 16x16 kanal
+  - 16x16 kabelkanal
+  time_source: atl
+  atl_refs:
+  - moment: Ellist/fästlist med eller utan lock på vägg/tak inkl. kapning
+    variant: 0
+  manual_time_minutes_per_unit: 4.8
+  pricing_source: manual
+  notes: 'Mindre profil (list, ellist, fästlist, minikanal, t.ex. 16x16).
+
+    Tid från ATL 13504010 "Ellist/fästlist med eller utan lock på vägg/tak inkl. kapning",
+    variant 0, 0,08 h/m (4,8 min/m). Varianten är den enda som finns i katalogen.
+
+    KANAL-PLAST säljs i längder om 2 m. EKLK räknas per meter.
+
+    '
   materials:
   - ref: KANAL-PLAST
     description: Plastkanal/list för utanpåliggande kabel (m)
@@ -216,6 +250,8 @@ tasks:
   category: ror_och_vp
   patterns:
   - byta kabelkanal
+  - kabelkanal
+  - kanal
   - dra kabelkanal på vägg
   - dra kanal på vägg
   - dra plastkanal på vägg
@@ -240,9 +276,10 @@ tasks:
   - ref: EKLK-3G1.5
     description: Kabel 3G1,5 i kanal
     quantity_per_unit: 1
-  notes: 'Tiden hämtas från ATL-momentet "Kanal – plast"
+  notes: 'Större kabelkanal, inte list/ellist/minikanal.
 
-    (ca 9,6 min/m i våra tester). Arbetstid räknas per meter.
+    Tid från ATL 13508010 "Kanal – plast" variant 0, 0,16 h/m (9,6 min/m).
+    Varianterna -1 och -2 används inte.
 
     KANAL-PLAST säljs i längder om 2 m och antalet avrundas uppåt till hela st.
     EKLK 3G1,5 räknas fortfarande per meter.
