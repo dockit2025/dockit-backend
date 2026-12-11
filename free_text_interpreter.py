@@ -400,6 +400,9 @@ def _build_task_result(
         if atl_minutes is not None and atl_minutes > 0:
             manual_time_minutes_per_unit = float(atl_minutes)
             time_source = "atl"
+        # Annars: momentet saknas i ATL (eller cellen är tom/0). get_atl_time_minutes
+        # gör om en miss till 0.0. Manuell tid behålls om den är satt; 0 min
+        # betyder att tiden saknas och ska flaggas, inte tyst bli 0 h.
 
     quantity = _detect_quantity_from_context(
         text_segment,
@@ -427,6 +430,8 @@ def _build_task_result(
         "time_source": time_source,
         "time_minutes_per_unit": manual_time_minutes_per_unit,
         "time_minutes_total": time_minutes_total,
+        # Samma flagga som offertmotorn sätter på arbetsraden (time_missing).
+        "time_missing": manual_time_minutes_per_unit <= 0,
         "materials": task_def.get("materials", []),
         "atl_moment": atl_moment,
         "atl_variant": atl_variant,
