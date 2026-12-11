@@ -48,3 +48,8 @@ runs/
 node_modules/
 dockit-ui-lovable/
 
+
+# Per-craftsman discount letters (rabattbrev): sensitive, never commit
+knowledge/customers/*/discounts_*.json
+# Per-craftsman markup settings (påslag per hantverkare/slutkund)
+knowledge/customers/*/markup.json

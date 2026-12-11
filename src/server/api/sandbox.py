@@ -215,6 +215,7 @@ class SandboxInterpretRequest(BaseModel):
     text: Optional[str] = None
     customer_email: Optional[str] = None
     customer_name: Optional[str] = None
+    craftsman_id: Optional[str] = None
     apply_rot: bool = False
 
 
@@ -281,6 +282,7 @@ def sandbox_interpret(payload: SandboxInterpretRequest, session: Session = Depen
     draft_payload = QuoteDraftIn(
         customer_name=payload.customer_name or "Sandbox-kund",
         customer_email=payload.customer_email,
+        craftsman_id=payload.craftsman_id,
         job_summary=summary.strip(),
         lines=[],
         apply_rot=payload.apply_rot,
@@ -403,19 +405,9 @@ def gpt_match_tasks(payload: GPTMatchTasksRequest) -> Dict[str, Any]:
                 segments.append({"segment_id": f"ui_{i:03d}", "segment_text": text})
     elif payload.job_text and str(payload.job_text).strip():
         from src.services.ai_workplan import generate_workplan
+        from src.services.gpt_segment_match import segments_from_workplan
         wp = generate_workplan(job_text=str(payload.job_text).strip(), language="sv", context=None)
-        wp_segments = wp.get("segments") or []
-        if not isinstance(wp_segments, list):
-            wp_segments = []
-        for idx, item in enumerate(wp_segments, start=1):
-            if isinstance(item, dict):
-                sid = str(item.get("segment_id") or "").strip() or f"wp_{idx:03d}"
-                stx = str(item.get("segment_text") or "").strip()
-            else:
-                sid = f"wp_{idx:03d}"
-                stx = str(item or "").strip()
-            if stx:
-                segments.append({"segment_id": sid, "segment_text": stx})
+        segments = segments_from_workplan(wp)
     else:
         raise HTTPException(status_code=400, detail="Antingen job_text eller segments krävs.")
 
@@ -423,13 +415,9 @@ def gpt_match_tasks(payload: GPTMatchTasksRequest) -> Dict[str, Any]:
         return {"matches": [], "unmatched_segments": [], "note": "Inga segments att matcha."}
 
     from src.services.task_library import load_all_tasks_from_mappings
+    from src.services.gpt_segment_match import match_segments_against_tasks
     all_tasks = load_all_tasks_from_mappings()
-
-    from src.services.task_candidates import build_candidates_by_segment
-    candidates_by_segment = build_candidates_by_segment(segments, all_tasks)
-
-    from src.services.ai_task_matching import match_segments_to_tasks
-    result = match_segments_to_tasks(segments=segments, candidates_by_segment=candidates_by_segment)
+    result = match_segments_against_tasks(segments, all_tasks)
 
     # Enrich + safety + candidates (behåll som tidigare logik via result)
     matches = result.get("matches")

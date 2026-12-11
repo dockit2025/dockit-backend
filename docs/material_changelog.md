@@ -20,3 +20,16 @@
 | 2026-12-11 | FK-1.5-BLA | Ny post → 0400472 (FK 1.5 ljusblå ECA R100). | Robin (via Projektledare) |
 | 2026-12-11 | FK-1.5-GULGRON | Ny post → 0400492 (FK 1.5 gul/grön ECA R100). | Robin (via Projektledare) |
 | 2026-12-11 | KANAL-PLAST, KABELKANAL-VIT | Behålls prissatta per styck (en längd). Mapping räknar om meter till antal längder. | Robin (via Projektledare) |
+
+## Rabattbrev och nettopris (branch pricing/rabattbrev-netto)
+
+| Datum | Del | Ändring | Källa |
+|---|---|---|---|
+| 2026-12-11 | src/services/rabattbrev.py | Importer för Rexels rabattbrev (`materialgrupp;rabatt;` och `artikel;rabatt;`, tiondels procent, latin-1/CRLF). Profil sparas i `knowledge/customers/<hantverkare>/discounts_rexel.json` (ignorerad av git). | Projektledare / Robin |
+| 2026-12-11 | src/services/pricing.py | Ny `get_price_breakdown(craftsman_id, article_ref, wholesaler="rexel")`: brutto (Rexel GN), rabatt (artikel före grupp, annars 0 %), netto avrundat till 2 decimaler. `get_price` är oförändrad och ger fortfarande bruttopris. Påslag: hook `_apply_markup`, ännu utan effekt. | Projektledare / Robin |
+| 2026-12-11 | src/services/rexel_gn.py | Läser Rexels fulla GN-lista (`knowledge/catalogs/raw/Rexel_GN_*.txt`, ej incheckad) för bruttopris och materialgrupp. Reserv: price_catalog_rexel.json. | – |
+| 2026-12-11 | scripts/import_rabattbrev.py | CLI: `python scripts/import_rabattbrev.py --craftsman robin --group-file <fil>`. | – |
+| 2026-12-11 | .gitignore | Regel `knowledge/customers/*/discounts_*.json`: rabattbrev är hantverkarspecifik, känslig data och får aldrig committas. | – |
+| 2026-12-11 | craftsman_id i prisflödet | Nytt valfritt `craftsman_id` (QuoteDraftIn, MaterialDraftIn, material-parse, sandbox). Med craftsman_id prissätts materialrader via `pricing.price_quote_line`: fast kundpris (`customer_fixed`) → Rexel netto + påslag. Påslag: offert → slutkund → standard (`markup.json` per hantverkare, `Settings.default_markup_pct`). Brutto utan rabatt flaggas i `price_warning` ("rabatt saknas – kontrollera pris"). Utan craftsman_id är allt som förut. | Projektledare / Robin |
+| 2026-12-11 | rabattbrev saknas | Hantverkare utan rabattbrev får ingen radflagga. I stället sätts `price_notice` = "rabattbrev saknas – bruttopriser används" på offertnivå. Radflaggan "rabatt saknas – kontrollera pris" gäller bara när profil finns men gruppen saknas, eller artikeln ligger utanför Rexel. craftsman_id-prissättning gäller även material_draft. | beslut Projektledaren 2026-12-11 |
+| 2026-12-11 | (prislistor, EXQ-refs) | Ahlsell-uppdateringen (EL_Excel, 149 810 artiklar) och bytet av EXQ-3G2.5 → 0435930 och EXQ-5G1.5 → 0435950 ingår INTE i denna PR: Ahlsell-filen (30 MB) var för stor att pusha via GitHub-API:t. price_catalog_rexel.json är orörd och stämmer med den Ahlsell-lista som ligger på remote. De två EXQ-refsen behåller 0436810 och 0436844 tills Ahlsell-listan är uppdaterad. | beslut Projektledaren 2026-12-11 |

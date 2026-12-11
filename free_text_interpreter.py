@@ -436,6 +436,22 @@ def _build_task_result(
     return result
 
 
+def build_task_result(
+    task_def: Dict[str, Any],
+    matched_pattern: str,
+    text_segment: str,
+) -> Dict[str, Any]:
+    """
+    Publik ingång till samma task-resultat som interpret_free_text lägger i tasks[].
+    Äger manuell tid och ATL-uppslag (time_minutes_per_unit / time_minutes_total).
+    """
+    return _build_task_result(
+        task_def=task_def,
+        matched_pattern=matched_pattern,
+        text_segment=text_segment,
+    )
+
+
 # ---------------------------------------------------------
 # Publik funktion: interpret_free_text
 # ---------------------------------------------------------

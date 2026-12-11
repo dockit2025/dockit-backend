@@ -15,7 +15,7 @@ from src.services.favorites import (
     get_favorite_article,
 )
 from src.services.material_suggestions import get_material_suggestions
-from src.services.pricing import get_price
+from src.services.pricing import get_price, price_notice_for, price_quote_line
 
 from src.server.db.session import get_session
 from src.server.models import Quote, QuoteLine, Customer, MissingTaskSegment, MissingTaskSegment
@@ -376,6 +376,7 @@ def quote_material_draft(payload: MaterialDraftIn, session: Session = Depends(ge
 class MaterialParseIn(BaseModel):
     text: str
     customer_email: Optional[str] = None
+    craftsman_id: Optional[str] = None  # hantverkaren (rabattbrev/påslag), valfri
 
 
 def _load_material_ref_map() -> dict:
@@ -468,8 +469,17 @@ def quote_material_parse(payload: MaterialParseIn):
 
         # Price: use shared pricing logic (supports Ahlsell + customer-specific)
         unit_price = 0.0
+        price_info: Dict[str, Any] = {}
         try:
-            if payload.customer_email and ref and ref != "UNKNOWN":
+            if payload.craftsman_id and (ref and ref != "UNKNOWN" or article_number):
+                # Hantverkarens netto + påslag (se pricing.price_quote_line)
+                price_info = price_quote_line(
+                    craftsman_id=payload.craftsman_id,
+                    customer_id=payload.customer_email,
+                    article_ref=str(ref if ref and ref != "UNKNOWN" else article_number),
+                )
+                unit_price = float(price_info["unit_price_sek"])
+            elif payload.customer_email and ref and ref != "UNKNOWN":
                 unit_price = float(get_price(payload.customer_email, str(ref)))
             elif payload.customer_email and article_number:
                 unit_price = float(get_price(payload.customer_email, str(article_number)))
@@ -500,13 +510,25 @@ def quote_material_parse(payload: MaterialParseIn):
                 "article_name": article_name,
                 "unit_price": unit_price,
                 "unit_from_catalog": unit_from_catalog,
+                **(
+                    {
+                        "price_source": price_info.get("price_source"),
+                        "price_warning": price_info.get("price_warning"),
+                    }
+                    if price_info
+                    else {}
+                ),
             }
         )
 
-    return {
+    response: Dict[str, Any] = {
         "free_text": payload.text,
         "items": enriched,
     }
+    notice = price_notice_for(payload.craftsman_id)
+    if notice:
+        response["price_notice"] = notice
+    return response
 
 
 # ==============================

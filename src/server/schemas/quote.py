@@ -12,6 +12,9 @@ class QuoteLineIn(BaseModel):
 class QuoteDraftIn(BaseModel):
     customer_name: Optional[str] = None
     customer_email: Optional[str] = None
+    # Hantverkaren som äger rabattbrev och påslag (valfri, bakåtkompatibel).
+    # Skild från slutkunden (customer_email/customer_name).
+    craftsman_id: Optional[str] = None
     job_summary: str
     lines: List[QuoteLineIn]
     apply_rot: bool = True
@@ -53,6 +56,7 @@ class MaterialDraftIn(BaseModel):
     """
     customer_name: Optional[str] = None
     customer_email: Optional[str] = None
+    craftsman_id: Optional[str] = None   # hantverkaren (rabattbrev/påslag), valfri
 
     apply_rot: bool = True               # ROT bara på arbete (som vanligt)
     hourly_rate: Optional[float] = None  # om None → default-timpris
