@@ -265,14 +265,33 @@ def test_gpt_to_quote_draft_treats_invented_task_id_as_unmatched():
     assert result["lines"] == []
 
 
-def test_gpt_to_quote_draft_bad_quantity_falls_back_to_one():
-    matches = {"matches": [
-        {"segment_id": "seg_001", "segment_text": "byta vägguttag", "matched_task_id": "byta_vagguttag",
-         "quantity": "många", "confidence": 0.9, "needs_new_task": False},
-    ]}
-    result, *_ = _run_endpoint(matches)
+def test_gpt_to_quote_draft_bad_quantity_is_not_guessed():
+    # "många" och en text utan antal får inte bli quantity 1.
+    from src.server.api.sandbox_gpt_quote import build_interpretation_from_gpt_matches
 
-    assert result["interpretation"]["tasks"][0]["quantity"] == 1.0
+    task = {
+        "task_id": "byta_vagguttag",
+        "label": "Byta vägguttag",
+        "time_source": "manual",
+        "manual_time_minutes_per_unit": 30,
+        "materials": [],
+    }
+    interpretation, unmatched = build_interpretation_from_gpt_matches(
+        job_text="byta vägguttag",
+        segments=[{"segment_id": "seg_001", "segment_text": "byta vägguttag"}],
+        matches=[{
+            "segment_id": "seg_001",
+            "segment_text": "byta vägguttag",
+            "matched_task_id": "byta_vagguttag",
+            "quantity": "många",
+            "confidence": 0.9,
+            "needs_new_task": False,
+        }],
+        all_tasks=[task],
+    )
+    assert interpretation["tasks"] == []
+    assert unmatched[0]["reason"] == "missing_quantity"
+    assert unmatched[0]["clarification_question"]
 
 
 def test_gpt_to_quote_draft_calls_make_draft_with_override_and_empty_lines():
