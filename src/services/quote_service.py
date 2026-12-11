@@ -358,6 +358,11 @@ def make_draft(*, payload: QuoteDraftIn, session: Session, interpretation_overri
     """
     Beräknar ett offertutkast baserat på inkommande data.
 
+    interpretation_override har samma form som interpret_free_text() returnerar,
+    eller None. Nycklar: free_text, tasks (task_id, label, text_segment, quantity,
+    time_minutes_total, materials, ...), totals (tasks_count, total_time_minutes,
+    total_time_hours), meta och missing_segments. None tolkar job_summary som vanligt.
+
     Flöde:
       - Om interpretation_override skickas in används den direkt (t.ex. från GPT-match).
       - Annars: Tolka job_summary (fri text) → interpretation via interpret_free_text.
@@ -566,52 +571,409 @@ def create_quote(*, payload: QuoteDraftIn, session: Session) -> Quote:
         cust = session.exec(select(Customer).where(Customer.email == email)).first()
     if not cust and name:
         cust = session.exec(select(Customer).where(Customer.name == name)).first()
-
     if not cust:
-        cust = Customer(
-            name=name or "Okänd kund",
-            email=email,
-        )
+        cust = Customer(name=name, email=email)
         session.add(cust)
         session.commit()
         session.refresh(cust)
 
+    totals = _calc_totals(payload)
+
     # Skapa offert
     quote = Quote(
-        customer_id=cust.id,
-        title=f"Offert för {name or 'kund'}".strip(),
-        status="draft",
-        subtotal_sek=0.0,
-        rot_discount_sek=0.0,
-        total_sek=0.0,
-        hourly_rate_sek=_get_hourly_rate(payload),
+        customer_id=cust.id if cust else None,
+        title=f"Preliminär offert för {name}" if name else "Preliminär offert",
+        subtotal_sek=totals["subtotal"],
+        rot_discount_sek=totals["rot_discount"],
+        total_sek=totals["total"],
     )
+    if not getattr(quote, 'share_token', None):
+        quote.share_token = secrets.token_urlsafe(32)
+
     session.add(quote)
     session.commit()
     session.refresh(quote)
 
-    # Rader
-    lines_data = _build_lines_from_payload(payload)
-    for ld in lines_data:
+    # Skapa rader
+    for l in payload.lines:
+        qty = float(getattr(l, "qty", 0) or 0)
+        price = float(getattr(l, "unit_price_sek", 0) or 0)
         ql = QuoteLine(
             quote_id=quote.id,
-            kind=ld.get("kind"),
-            ref=ld.get("ref"),
-            description=ld.get("description"),
-            qty=ld.get("qty"),
-            unit_price_sek=ld.get("unit_price_sek"),
-            line_total_sek=ld.get("line_total_sek"),
+            kind=getattr(l, "kind", None),
+            ref=getattr(l, "ref", None),
+            description=getattr(l, "description", None),
+            qty=qty,
+            unit_price_sek=price,
+            line_total_sek=qty * price,
         )
         session.add(ql)
-    session.commit()
 
-    # Uppdatera totals (enkel version)
-    totals = _calc_totals(payload)
-    quote.subtotal_sek = totals["subtotal"]
-    quote.rot_discount_sek = totals["rot_discount"]
-    quote.total_sek = totals["total"]
-    session.add(quote)
     session.commit()
-    session.refresh(quote)
-
     return quote
+
+
+
+def update_quote(*, quote_id: int, payload: QuoteDraftIn, session: Session) -> Quote:
+    """
+    Uppdaterar en befintlig offert (samma id) baserat på inkommande lines.
+    Tolkar INTE om fri text. Räknar om totals (inkl ROT + markup före ROT).
+    Ersätter alla QuoteLine-rader.
+    """
+    q = session.get(Quote, quote_id)
+    if not q:
+        raise ValueError("Quote not found")
+
+    if not getattr(q, 'share_token', None):
+        q.share_token = secrets.token_urlsafe(32)
+
+
+    # Bygg line-dicts från payload.lines (qty * unit_price)
+    out_lines = _build_lines_from_payload(payload)
+
+    # line_type + ROT-flagga (krävs för ROT-beräkning)
+    for l in out_lines:
+        kind = (l.get("kind") or "").strip()
+        line_type = "work" if kind == "work" else "material"
+        l["line_type"] = line_type
+        l["is_rot_eligible"] = line_type == "work"
+        # säkerställ line_total
+        try:
+            qty = float(l.get("qty", 0) or 0.0)
+            unit = float(l.get("unit_price_sek", 0) or 0.0)
+        except (TypeError, ValueError):
+            qty, unit = 0.0, 0.0
+        l["line_total_sek"] = qty * unit
+
+    # Markup före ROT (om angivet)
+    markup_percent = getattr(payload, "markup_percent", None)
+    markup_scope = getattr(payload, "markup_scope", None)
+    _apply_markup_to_lines(out_lines, markup_percent, markup_scope)
+
+    # Subtotal (före ROT)
+    subtotal = 0.0
+    for l in out_lines:
+        try:
+            subtotal += float(l.get("line_total_sek", 0) or 0.0)
+        except (TypeError, ValueError):
+            continue
+
+    # ROT
+    rot_discount = 0.0
+    rot_summary: Optional[Dict[str, Any]] = None
+
+    if getattr(payload, "apply_rot", False):
+        rot_config = RotConfig(
+            rot_rate=0.30,
+            max_per_person_sek=50_000,
+            num_persons=1,
+        )
+
+        prepared_lines: List[Dict[str, Any]] = []
+        for l in out_lines:
+            prepared = dict(l)
+            prepared["total_price_sek"] = float(l.get("line_total_sek", 0) or 0.0)
+            prepared_lines.append(prepared)
+
+        updated_lines, rot_summary = apply_rot_to_lines(prepared_lines, rot_config)
+        out_lines = updated_lines
+        rot_discount = float((rot_summary or {}).get("rot_amount_sek", 0) or 0.0)
+
+    total = subtotal - rot_discount
+
+    # Uppdatera quote-header (status lämnas orörd)
+    q.title = f"Preliminär offert för {getattr(payload, 'customer_name', '')}".strip() or q.title
+    q.subtotal_sek = float(subtotal or 0.0)
+    q.rot_discount_sek = float(rot_discount or 0.0)
+    q.total_sek = float(total or 0.0)
+    session.add(q)
+
+    # Radera gamla rader och skapa nya
+    old_lines = session.exec(select(QuoteLine).where(QuoteLine.quote_id == quote_id)).all()
+    for ol in old_lines:
+        session.delete(ol)
+
+    for l in out_lines:
+        qty = float(l.get("qty", 0) or 0.0)
+        unit = float(l.get("unit_price_sek", 0) or 0.0)
+        session.add(
+            QuoteLine(
+                quote_id=quote_id,
+                kind=str(l.get("kind") or ""),
+                ref=l.get("ref"),
+                description=str(l.get("description") or ""),
+                qty=qty,
+                unit_price_sek=unit,
+                line_total_sek=float(l.get("line_total_sek", qty * unit) or 0.0),
+            )
+        )
+
+    session.commit()
+    session.refresh(q)
+    return q
+
+def _find_work_profile(material_ref: str, environment: Optional[str], work_type: Optional[str]) -> Optional[dict]:
+    """
+    Försöker hitta en work_profile i work_profiles.yaml som matchar
+    material_ref + (ev.) environment + work_type.
+    """
+    profiles = load_work_profiles()
+
+    for p in profiles:
+        matches = p.get("matches") or {}
+        if matches.get("material_ref") != material_ref:
+            continue
+
+        # Om environment/work_type är satta på raden, kräv matchning.
+        if environment and matches.get("environment") != environment:
+            continue
+        if work_type and matches.get("work_type") != work_type:
+            continue
+
+        return p
+
+    return None
+
+
+def _get_task_description_for_material_mode(task_id: str) -> str:
+    mapping = {
+        "dra_vp_ror_infalld_vagg": "Infälld förläggning av VP-rör i vägg för eldragning.",
+        "INSTALLERA-VAGGUTTAG-INFALLT": "Installation av infällt jordat vägguttag.",
+        "INSTALLERA-DIMMER": "Installation av universaldimmer (ersätter befintlig strömbrytare).",
+        "dra_kabelkanal_vagg": "Montering av kabelkanal på vägg för kabeldragning.",
+    }
+    tid = (task_id or "").strip()
+    if tid in mapping:
+        return mapping[tid]
+    base = tid.replace("_", " ").replace("-", " ").strip()
+    if not base:
+        return "Arbete"
+    return base[0].upper() + base[1:]
+
+
+def material_draft(*, payload: MaterialDraftIn, session: Session) -> Dict[str, Any]:
+    """
+    Material-läge:
+      - Tar emot en lista material_items (som redan tolkats av material_list_parser)
+      - Bygger:
+          * materialrader med pris via pricing.get_price
+          * arbetsrader baserat på work_profiles + schablontider
+      - Beräknar subtotal, ROT och total på samma sätt som make_draft.
+    """
+    # Timpris (samma logik som make_draft)
+    hourly_rate = _get_hourly_rate(payload)
+
+    # Kund-id för prislogik (som i make_draft)
+    customer_id: Optional[str] = (
+        getattr(payload, "customer_email", None)
+        or getattr(payload, "customer_name", None)
+    )
+
+    material_items = getattr(payload, "material_items", []) or []
+
+    out_lines: List[Dict[str, Any]] = []
+
+    # 1) Bygg materialrader + underlag för arbetstid
+    work_units_per_task: Dict[str, float] = {}
+
+    for item in material_items:
+        # item är en Pydantic-modell – använd attribut
+        raw = getattr(item, "raw", "")
+        qty = float(getattr(item, "qty", 0) or 0)
+        unit = getattr(item, "unit", "") or ""
+        material_ref = getattr(item, "material_ref", "") or ""
+        environment = getattr(item, "environment", None)
+        work_type = getattr(item, "work_type", None)
+
+        # Skapa materialrad (alltid – oavsett om vi hittar work_profile)
+        if material_ref:
+            ref_for_pricing = material_ref
+        else:
+            ref_for_pricing = raw or material_ref
+
+        unit_price = get_price(customer_id, str(ref_for_pricing)) if ref_for_pricing else 0.0
+        line_total = qty * unit_price
+
+        material_desc = raw or material_ref or "Material"
+
+        out_lines.append(
+            {
+                "kind": "material",
+                "ref": material_ref,
+                "description": material_desc,
+                "qty": qty,
+                "unit_price_sek": unit_price,
+                "line_total_sek": line_total,
+            }
+        )
+
+        # 2) Work profiles → samla upp hur mycket arbete vi ska göra per task-id
+        if not material_ref:
+            continue
+
+        profile = _find_work_profile(material_ref, environment, work_type)
+        if not profile:
+            # Inget kopplat arbetssätt → endast material debiteras
+            continue
+
+        tasks = profile.get("tasks") or []
+        for t in tasks:
+            task_id = t.get("task_id")
+            if not task_id:
+                continue
+
+            per_unit = t.get("quantity_per_unit", 1.0)
+            try:
+                per_unit_f = float(per_unit)
+            except (TypeError, ValueError):
+                per_unit_f = 1.0
+
+            units_for_task = qty * per_unit_f
+            if units_for_task <= 0:
+                continue
+
+            work_units_per_task[task_id] = work_units_per_task.get(task_id, 0.0) + units_for_task
+
+    # 3) Bygg arbetsrader baserat på work_units_per_task
+    for task_id, units in work_units_per_task.items():
+        time_minutes_total = _estimate_task_time_minutes(task_id, units)
+        if time_minutes_total <= 0:
+            # Om vi inte har någon tidsuppskattning än – hoppa över arbetsrad
+            continue
+
+        qty_hours = time_minutes_total / 60.0
+        if qty_hours <= 0:
+            continue
+
+        # Beskrivning – använd task_id som enkel label tills vi vill snygga till det
+        description = _get_task_description_for_material_mode(task_id)
+
+        line_total = qty_hours * hourly_rate
+
+        out_lines.append(
+            {
+                "kind": "work",
+                "ref": task_id,
+                "description": description,
+                "qty": qty_hours,
+                "unit_price_sek": hourly_rate,
+                "line_total_sek": line_total,
+            }
+        )
+
+    # 3b) line_type + ROT-flagga
+    for l in out_lines:
+        kind = l.get("kind")
+        line_type = "work" if kind == "work" else "material"
+        l["line_type"] = line_type
+        l["is_rot_eligible"] = line_type == "work"
+
+    # 4) Subtotal (före ROT)
+    subtotal = 0.0
+    for l in out_lines:
+        qty = float(l.get("qty", 0) or 0)
+        price = float(l.get("unit_price_sek", 0) or 0)
+        subtotal += qty * price
+
+    # 5) ROT
+    rot_discount = 0.0
+    rot_summary: Optional[Dict[str, Any]] = None
+
+    if getattr(payload, "apply_rot", False):
+        rot_config = RotConfig(
+            rot_rate=0.30,
+            max_per_person_sek=50_000,
+            num_persons=1,
+        )
+
+        prepared_lines: List[Dict[str, Any]] = []
+        for l in out_lines:
+            line_total = float(l.get("line_total_sek", 0) or 0)
+            prepared = dict(l)
+            prepared["total_price_sek"] = line_total
+            prepared_lines.append(prepared)
+
+        updated_lines, rot_summary = apply_rot_to_lines(prepared_lines, rot_config)
+        out_lines = updated_lines
+        rot_discount = float(rot_summary.get("rot_amount_sek", 0) or 0)
+
+    total = subtotal - rot_discount
+
+    # 6) Tolkad arbetstid: summera alla arbetstimmar
+    interpreted_hours = 0.0
+    for l in out_lines:
+        if l.get("kind") == "work":
+            try:
+                interpreted_hours += float(l.get("qty") or 0.0)
+            except (TypeError, ValueError):
+                continue
+
+    # 7) Svar
+    result: Dict[str, Any] = {
+        "id": None,
+        "title": f"Preliminär offert (material-läge) för {getattr(payload, 'customer_name', '')}".strip(),
+        "customer_name": getattr(payload, "customer_name", None),
+        "subtotal_sek": subtotal,
+        "rot_discount_sek": rot_discount,
+        "total_sek": total,
+        "hourly_rate_sek": hourly_rate,
+        "interpreted_work_hours": interpreted_hours,
+        "lines": out_lines,
+        "mode": "material",
+    }
+
+    if rot_summary is not None:
+        result["rot_summary"] = rot_summary
+
+    return result
+
+
+
+
+def _estimate_task_time_minutes(task_id: str, quantity_units: float) -> float:
+    """
+    Tidsuppskattning per task via ATL om möjligt, annars manuella schabloner.
+
+    quantity_units är t.ex. meter kabel/rör eller antal apparater (st).
+    """
+    task_id = task_id or ""
+    qty = float(quantity_units or 0.0)
+    if qty <= 0:
+        return 0.0
+
+    # 1) ATL-baserat för infällda VP-rör (samma som i fri-text-läget)
+    if task_id == "dra_vp_ror_infalld_vagg":
+        minutes_per_unit = get_atl_time_minutes("Infällda rör (VP 16–20 mm)", 0)
+        try:
+            minutes_per_unit_f = float(minutes_per_unit)
+        except (TypeError, ValueError):
+            minutes_per_unit_f = 0.0
+
+        if minutes_per_unit_f > 0:
+            return qty * minutes_per_unit_f
+
+    # 2) Manuella schabloner
+    if task_id in ("lagga_kabel_i_list", "dra_kabelkanal_vagg"):
+        # ca 5 min/m för list/kanal
+        minutes_per_unit = 5.0
+    elif task_id == "dra_kabel_i_ror":
+        # kabel 3G1,5 i rör infällt i vägg – lite mer jobb än bara kanal
+        minutes_per_unit = 6.0  # ~0,1 h/m
+    elif task_id in ("installera_nytt_vagguttag", "INSTALLERA-VAGGUTTAG-INFALLT"):
+        # nytt/infällt vägguttag
+        minutes_per_unit = 45.0
+    elif task_id == "INSTALLERA-DIMMER":
+        # byte/installation av dimmer
+        minutes_per_unit = 30.0
+    elif task_id in ("byta_strombrytare",):
+        minutes_per_unit = 30.0
+    elif task_id in ("INSTALLERA-SPOTLIGHT-TAK",):
+        # infälld spotlight i tak
+        minutes_per_unit = 45.0
+    elif task_id in ("installera-kronbrytare",):
+        minutes_per_unit = 45.0
+    else:
+        # Okänt task – ingen tid (endast material debiteras)
+        minutes_per_unit = 0.0
+
+    return qty * minutes_per_unit
