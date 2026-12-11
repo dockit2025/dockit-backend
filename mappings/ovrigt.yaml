@@ -17,15 +17,19 @@ tasks:
   category: ovrigt
   patterns:
   - byta dvärgbrytare
+  - byta en dvärgbrytare
+  - byt dvärgbrytare
+  - byt en dvärgbrytare
   - ersätta dvärgbrytare
-  - ny automatsäkring
+  - ersätt dvärgbrytare
   time_source: manual
   atl_refs: []
-  manual_time_minutes_per_unit: 25
+  manual_time_minutes_per_unit: 5
+  manual_time_setup_minutes: 15
   pricing_source: manual
   material_suggestions:
   - dvärgbrytare
-  notes: Byte av enstaka dvärgbrytare i elcentral.
+  notes: "Byte av enstaka dvärgbrytare i elcentral. Tid: 15 min fast per rad + 5 min per styck."
   task_id: byta_dvargbrytare
 - label: Installera jordfelsbrytare
   category: ovrigt
@@ -35,11 +39,12 @@ tasks:
   - installera jfb
   time_source: manual
   atl_refs: []
-  manual_time_minutes_per_unit: 75
+  manual_time_minutes_per_unit: 20
+  manual_time_setup_minutes: 30
   pricing_source: manual
   material_suggestions:
   - jordfelsbrytare
-  notes: Installation eller uppgradering till jordfelsbrytare i elcentral.
+  notes: "Installation eller uppgradering till jordfelsbrytare i elcentral. Tid: 30 min fast per rad + 20 min per styck."
   task_id: installera_jordfelsbrytare
 - label: Byta jordfelsbrytare
   category: ovrigt
@@ -49,11 +54,12 @@ tasks:
   - byte av jordfelsbrytare
   time_source: manual
   atl_refs: []
-  manual_time_minutes_per_unit: 45
+  manual_time_minutes_per_unit: 15
+  manual_time_setup_minutes: 20
   pricing_source: manual
   material_suggestions:
   - jordfelsbrytare
-  notes: Direkt byte av befintlig jordfelsbrytare.
+  notes: "Direkt byte av befintlig jordfelsbrytare. Tid: 20 min fast per rad + 15 min per styck."
   task_id: byta_jordfelsbrytare
 - label: Felsökning elcentral
   category: ovrigt

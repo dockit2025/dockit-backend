@@ -124,7 +124,10 @@ def extract_quantity_from_text_segment(text: str, *, default: float = 1.0) -> fl
     if not text or not text.strip():
         return float(default)
 
-    norm = _normalize(text)
+    from src.services.gpt_segment_match import mask_non_quantity_spans
+
+    # Kabelarea och mm² ska inte bli antal.
+    norm = _normalize(mask_non_quantity_spans(text))
 
     # 1. exakta tal
     value = _extract_digit_number(norm)

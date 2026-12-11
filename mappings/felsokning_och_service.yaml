@@ -363,8 +363,45 @@ tasks:
       - "märka upp grupper"
     time_source: "manual"
     atl_refs: []
-    manual_time_minutes_per_unit: 60
+    manual_time_minutes_per_unit: 5
+    manual_time_setup_minutes: 15
     pricing_source: "manual"
     material_suggestions: []
-    notes: "Byte av en eller flera automatsäkringar/dvärgbrytare samt eventuell märkning av grupper i elcentral."
+    notes: "Byte av en eller flera automatsäkringar/dvärgbrytare samt eventuell märkning av grupper i elcentral. Tid: 15 min fast per rad + 5 min per säkring."
+
+  installera_ny_automat_i_central:
+    label: "Installera ny automat i befintlig central"
+    category: "felsokning_och_service"
+    patterns:
+      - "ny automat"
+      - "nya automater"
+      - "montera automat"
+      - "montera ny automat"
+      - "montera nya automater"
+      - "sätta i en automat"
+      - "sätta i automat"
+      - "ny automatsäkring"
+      - "ny automatsäkring i centralen"
+      - "ny automatsäkring i central"
+      - "nya automater i centralen"
+      - "ny automat i centralen"
+      - "ny automat i central"
+      - "lägga till en säkring"
+      - "lägga till säkring"
+      - "ny dvärgbrytare"
+      - "nya dvärgbrytare"
+      - "installera ny automat"
+      - "installera ny dvärgbrytare"
+      - "komplettera med automat"
+      - "komplettera med en automat"
+    time_source: "manual"
+    atl_refs: []
+    manual_time_minutes_per_unit: 5
+    manual_time_setup_minutes: 15
+    pricing_source: "manual"
+    # Varken byta_automatsakringar eller byta_dvargbrytare har en materialref.
+    # Samma sökord som byta_dvargbrytare. Ingen artikel och inget pris.
+    material_suggestions:
+      - "dvärgbrytare"
+    notes: "Ny automatsäkring/dvärgbrytare i befintlig elcentral, inte byte. Tid: 15 min fast per rad + 5 min per styck."
 

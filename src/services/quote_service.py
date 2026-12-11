@@ -1,3 +1,4 @@
+from functools import lru_cache
 from typing import Dict, Any, List, Optional
 import secrets
 
@@ -15,6 +16,7 @@ from src.services.atl_lookup import get_atl_time_minutes
 
 # Prislogik
 from src.services.pricing import get_price
+from src.services.task_time import quantity_for_sales_length, total_task_minutes
 from src.services.work_profiles import load_work_profiles
 
 # Standardtimpris för arbete (kan ändras på ett ställe)
@@ -213,6 +215,8 @@ def _build_material_lines_from_interpretation(
     Mappingarna anger:
       - vilka artiklar som behövs (ref, description)
       - ungefär hur många (quantity_per_unit osv.)
+    Om materialet har sales_length_m räknas meter om till hela längder:
+    ceil(meter / sales_length_m), enhet st. Arbetstiden påverkas inte.
     Pris sätts inte här, utan via pricing.get_price.
     """
     tasks = interpretation.get("tasks") or []
@@ -253,6 +257,9 @@ def _build_material_lines_from_interpretation(
 
             per_unit = m.get("quantity_per_unit") or m.get("per_unit")
 
+            # Ett explicit antal på materialet är redan en färdig mängd.
+            # Annars är mängden meter (quantity_per_unit × uppgiftens antal).
+            meter_based = raw_qty is None
             if raw_qty is not None:
                 try:
                     qty = float(raw_qty)
@@ -267,6 +274,10 @@ def _build_material_lines_from_interpretation(
             else:
                 qty = task_qty if task_qty > 0 else 1.0
 
+            sales_unit = None
+            if meter_based:
+                qty, sales_unit = quantity_for_sales_length(qty, m.get("sales_length_m"))
+
             unit_price = 0.0
             line_total = qty * unit_price
 
@@ -278,6 +289,8 @@ def _build_material_lines_from_interpretation(
                 "unit_price_sek": unit_price,
                 "line_total_sek": line_total,
             }
+            if sales_unit:
+                line["unit"] = sales_unit
             material_lines.append(line)
 
     return material_lines
@@ -935,6 +948,9 @@ def _estimate_task_time_minutes(task_id: str, quantity_units: float) -> float:
     Tidsuppskattning per task via ATL om möjligt, annars manuella schabloner.
 
     quantity_units är t.ex. meter kabel/rör eller antal apparater (st).
+    Om uppgiften har manual_time_setup_minutes i mappingen läggs den till en gång
+    när antalet är större än 0. Schablonens tid per enhet ändras inte.
+    Uppgifter utan schablon här ger fortfarande 0 (ingen tid hittas på).
     """
     task_id = task_id or ""
     qty = float(quantity_units or 0.0)
@@ -950,7 +966,7 @@ def _estimate_task_time_minutes(task_id: str, quantity_units: float) -> float:
             minutes_per_unit_f = 0.0
 
         if minutes_per_unit_f > 0:
-            return qty * minutes_per_unit_f
+            return _minutes_with_setup(task_id, minutes_per_unit_f, qty)
 
     # 2) Manuella schabloner
     if task_id in ("lagga_kabel_i_list", "dra_kabelkanal_vagg"):
@@ -976,4 +992,27 @@ def _estimate_task_time_minutes(task_id: str, quantity_units: float) -> float:
         # Okänt task – ingen tid (endast material debiteras)
         minutes_per_unit = 0.0
 
-    return qty * minutes_per_unit
+    if minutes_per_unit <= 0:
+        return 0.0
+    return _minutes_with_setup(task_id, minutes_per_unit, qty)
+
+
+@lru_cache(maxsize=1)
+def _setup_minutes_by_task_id() -> Dict[str, float]:
+    """manual_time_setup_minutes per task_id. Saknas fältet är värdet 0."""
+    from src.services.task_library import load_all_tasks_from_mappings
+    from src.services.task_time import as_non_negative_float
+
+    found: Dict[str, float] = {}
+    for task in load_all_tasks_from_mappings():
+        task_id = str(task.get("task_id") or "").strip()
+        if not task_id or task_id in found:
+            continue
+        found[task_id] = as_non_negative_float(task.get("manual_time_setup_minutes"), 0.0)
+    return found
+
+
+def _minutes_with_setup(task_id: str, minutes_per_unit: float, quantity: float) -> float:
+    """Schablonens tid per enhet plus eventuell setup från mappingen, en gång."""
+    setup = _setup_minutes_by_task_id().get(task_id or "", 0.0)
+    return total_task_minutes(minutes_per_unit, quantity, setup)

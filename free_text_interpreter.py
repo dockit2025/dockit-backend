@@ -13,6 +13,7 @@ import yaml
 
 from src.services.atl_lookup import get_atl_time_minutes, get_atl_variant_options
 from src.services.task_library import load_all_tasks_from_mappings as load_all_tasks_from_mappings_shared
+from src.services.task_time import as_non_negative_float, total_task_minutes
 
 
 # ---------------------------------------------------------
@@ -94,19 +95,45 @@ def _collect_mapping_filenames() -> List[str]:
 # ---------------------------------------------------------
 
 
+_INFLECT_SUFFIXES = ("orna", "arna", "erna", "or", "ar", "er", "en", "na", "s", "a")
+
+
+def _stem_token(word: str) -> str:
+    for suffix in _INFLECT_SUFFIXES:
+        if word.endswith(suffix) and len(word) - len(suffix) >= 4:
+            return word[: -len(suffix)]
+    return word
+
+
+def _stem_phrase(text: str) -> str:
+    return " ".join(_stem_token(word) for word in re.findall(r"[a-zåäö0-9]+", (text or "").lower()))
+
+
+def _pattern_text_for_match(text: str) -> str:
+    """Antal mellan verb och objekt ska inte blockera mönstret."""
+    from src.services.gpt_segment_match import strip_quantity_tokens
+
+    return strip_quantity_tokens(text or "")
+
+
 def _pattern_match_score(text: str, pattern: str) -> int:
     """
     Matchstyrka:
-      2 = direkt substring
+      2 = direkt substring (antal är borttaget, böjningar jämnas ut)
       1 = alla ord i rätt ordning inom MAX_SPAN_CHARS
       0 = ingen match
     """
-    text_l = (text or "").lower()
+    text_l = _pattern_text_for_match(text)
     patt_l = (pattern or "").strip().lower()
-    if not patt_l:
+    if not patt_l or not text_l:
         return 0
 
     if patt_l in text_l:
+        return 2
+
+    text_stem = _stem_phrase(text_l)
+    patt_stem = _stem_phrase(patt_l)
+    if patt_stem and patt_stem in text_stem:
         return 2
 
     words = re.findall(r"[a-zåäö0-9]+", patt_l)
@@ -117,17 +144,24 @@ def _pattern_match_score(text: str, pattern: str) -> int:
     first_pos = None
     last_pos = None
 
-    for w in words:
-        m = re.search(r"\b" + re.escape(w) + r"\b", text_l[idx:])
-        if not m:
+    for word in words:
+        found = None
+        for match in re.finditer(r"[a-zåäö0-9]+", text_l[idx:]):
+            token = match.group(0)
+            if token == word or (
+                len(_stem_token(token)) >= 4 and _stem_token(token) == _stem_token(word)
+            ):
+                found = match
+                break
+        if found is None:
             return 0
-        pos = idx + m.start()
+        pos = idx + found.start()
         if first_pos is None:
             first_pos = pos
         last_pos = pos
-        idx = pos + len(w)
+        idx = pos + len(found.group(0))
 
-    MAX_SPAN_CHARS = 25
+    MAX_SPAN_CHARS = 40
     if first_pos is not None and last_pos is not None:
         if (last_pos - first_pos) > MAX_SPAN_CHARS:
             return 0
@@ -144,6 +178,25 @@ def _simple_pattern_match(text: str, pattern: str) -> bool:
 # ---------------------------------------------------------
 
 
+def _find_anchor(text: str, word: str) -> int:
+    """Hittar mönstrets sista ord även när objektet är böjt (apparatdosa/apparatdosor)."""
+    if not word:
+        return -1
+    exact = text.find(word)
+    if exact >= 0:
+        return exact
+    stem = _stem_token(word)
+    if len(stem) >= 4:
+        for match in re.finditer(r"[a-zåäö0-9]+", text):
+            if _stem_token(match.group(0)) == stem:
+                return match.start()
+    if len(word) >= 4:
+        prefix = re.search(r"\b" + re.escape(word), text)
+        if prefix:
+            return prefix.start()
+    return -1
+
+
 def _detect_quantity_from_context(
     free_text: str,
     pattern: str,
@@ -152,42 +205,40 @@ def _detect_quantity_from_context(
     """
     Försöker hitta antal i närheten av pattern.
     - ex. "3 vägguttag" → 3
-    - hanterar både siffror och talord.
+    - ex. "två nya automater" → 2 (närmaste talord före mönstrets sista ord)
+    - hanterar både siffror och talord. "ett par" är 2.
+    Kabelarea (1,5 / 2,5 / 3G2,5 / 5G6 / 16 mm²) är inte ett antal.
     """
-    text_l = free_text.lower()
-    patt_l = pattern.strip().lower()
+    from src.services.gpt_segment_match import extract_mentions, mask_non_quantity_spans
+
+    original = (free_text or "").lower()
+    text_l = mask_non_quantity_spans(original)
+    patt_l = (pattern or "").strip().lower()
     patt_words = re.findall(r"[a-zåäö0-9]+", patt_l)
     last_word = patt_words[-1] if patt_words else ""
-    idx_last_word = text_l.find(last_word) if last_word else -1
+    idx_last_word = _find_anchor(text_l, last_word)
 
-    # Först: meter-matchningar som "12 meter" eller "12 m"
-    meter_matches = list(re.finditer(r"(\d+(?:[.,]\d+)?)\s*(meter|m)\b", text_l))
-    if meter_matches:
-        chosen = None
-        if idx_last_word != -1:
-            before = [m for m in meter_matches if m.start() <= idx_last_word]
-            if before:
-                chosen = before[-1]
-        if chosen is None:
-            chosen = meter_matches[-1]
-        try:
-            num_str = chosen.group(1).replace(",", ".")
-            val = float(num_str)
-            if val > 0:
-                return val
-        except Exception:
-            pass
+    mentions = extract_mentions(original)
+    meter_values = [m.value for m in mentions if m.unit == "m"]
+    count_values = [m.value for m in mentions if m.unit in {"count", "st"}]
+
+    if meter_values:
+        return float(meter_values[-1] if idx_last_word < 0 else meter_values[0])
 
     if idx_last_word == -1:
+        if len(count_values) == 1:
+            return float(count_values[0])
         return default_quantity
 
-    window_start = max(0, idx_last_word - 30)
+    window_start = max(0, idx_last_word - 40)
     context = text_l[window_start:idx_last_word].strip()
 
-    m_digits = re.search(r"(\d+)\D*$", context)
+    m_digits = re.search(r"(\d+(?:[.,]\d+)?)\D*$", context)
     if m_digits:
         try:
-            return float(int(m_digits.group(1)))
+            value = float(m_digits.group(1).replace(",", "."))
+            if value > 0:
+                return value
         except ValueError:
             pass
 
@@ -196,7 +247,16 @@ def _detect_quantity_from_context(
         last_ctx_word = words[-1].lower()
         if last_ctx_word in SWEDISH_NUMBER_WORDS:
             return float(SWEDISH_NUMBER_WORDS[last_ctx_word])
+        if len(words) >= 2 and words[-2].lower() == "ett" and last_ctx_word == "par":
+            return 2.0
+        # Närmaste talord längre bak, t.ex. "två nya automater".
+        for word in reversed(words[:-1]):
+            number = SWEDISH_NUMBER_WORDS.get(word.lower())
+            if number:
+                return float(number)
 
+    if len(count_values) == 1:
+        return float(count_values[0])
     return default_quantity
 
 
@@ -281,7 +341,8 @@ def _split_into_segments(free_text: str) -> List[str]:
     if not text:
         return segments
 
-    raw_parts = re.split(r"[.!?]+|,(?!\d)", text)
+    # Punkt mellan siffror (2.5) är decimal, precis som kommatecken (2,5).
+    raw_parts = re.split(r"(?:\.(?!\d)|[!?])+|,(?!\d)", text)
     for part in raw_parts:
         part = part.strip()
         if not part:
@@ -345,8 +406,12 @@ def _propagate_same_distance_quantity(tasks: List[Dict[str, Any]]) -> List[Dict[
             if prev_qty and prev_qty > 1:
                 task["quantity"] = prev_qty
                 per_unit = task.get("time_minutes_per_unit")
-                if isinstance(per_unit, (int, float)):
-                    task["time_minutes_total"] = per_unit * prev_qty
+                setup = task.get("time_minutes_setup") or 0
+                if task.get("time_source") == "explicit_text" and isinstance(per_unit, (int, float)):
+                    task["time_minutes_total"] = float(per_unit) * prev_qty
+                elif isinstance(per_unit, (int, float)) or setup:
+                    per = float(per_unit) if isinstance(per_unit, (int, float)) else 0.0
+                    task["time_minutes_total"] = total_task_minutes(per, prev_qty, setup)
 
         new_tasks.append(task)
 
@@ -363,10 +428,12 @@ def _build_task_result(
     matched_pattern: str,
     text_segment: str,
 ) -> Dict[str, Any]:
-    try:
-        manual_time_minutes_per_unit = float(task_def.get("manual_time_minutes_per_unit") or 0)
-    except Exception:
-        manual_time_minutes_per_unit = 0.0
+    manual_time_minutes_per_unit = as_non_negative_float(
+        task_def.get("manual_time_minutes_per_unit"),
+        0.0,
+    )
+    # Saknas fältet är setup 0. Räknas en gång per rad, bara när antal > 0.
+    setup_minutes = as_non_negative_float(task_def.get("manual_time_setup_minutes"), 0.0)
 
     time_source = (task_def.get("time_source") or "manual").lower()
 
@@ -407,7 +474,11 @@ def _build_task_result(
         default_quantity=1.0,
     )
 
-    time_minutes_total = manual_time_minutes_per_unit * quantity
+    time_minutes_total = total_task_minutes(
+        manual_time_minutes_per_unit,
+        quantity,
+        setup_minutes,
+    )
 
     atl_variant_options = None
     if atl_moment:
@@ -426,6 +497,7 @@ def _build_task_result(
         "quantity": quantity,
         "time_source": time_source,
         "time_minutes_per_unit": manual_time_minutes_per_unit,
+        "time_minutes_setup": setup_minutes,
         "time_minutes_total": time_minutes_total,
         "materials": task_def.get("materials", []),
         "atl_moment": atl_moment,
@@ -444,6 +516,8 @@ def build_task_result(
     """
     Publik ingång till samma task-resultat som interpret_free_text lägger i tasks[].
     Äger manuell tid och ATL-uppslag (time_minutes_per_unit / time_minutes_total).
+    Total tid = manual_time_setup_minutes + tid per enhet × antal.
+    Setup räknas en gång per rad och bara när antal > 0. Saknas fältet är det 0.
     """
     return _build_task_result(
         task_def=task_def,
