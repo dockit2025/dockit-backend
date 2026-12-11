@@ -26,6 +26,10 @@ tasks:
     - ersätta spis
     - ersätta ugn
     - ta bort gammal spis och sätta dit ny
+    - byta spis
+    - byta ugn
+    - byta ut spisen
+    - byta ut ugnen
     time_source: manual
     atl_refs: []
     manual_time_minutes_per_unit: 45

@@ -28,8 +28,6 @@ description: "Dockit custom mapping för vanliga lägenhetsjobb (service/install
 
 tasks:
 
-  tasks:
-
   # ---------------------------------------------------------
   # GENERELL FELSÖKNING
   # ---------------------------------------------------------
@@ -309,6 +307,8 @@ tasks:
       - "montera dosa"
       - "sätta upp apparatdosa"
       - "fixa trasig dosa"
+      - "byta trasig dosa"
+      - "byta dosa"
     time_source: "manual"
     atl_refs: []
     manual_time_minutes_per_unit: 25
@@ -356,7 +356,7 @@ tasks:
       - "byta dvärgbrytare"
       - "byta säkringar i central"
       - "byta säkring i central"
-      - "automatsäkringar ("
+      - "automatsäkringar"
       - "märka upp central"
       - "märka upp elcentral"
       - "märka upp säkringar"

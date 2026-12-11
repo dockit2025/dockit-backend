@@ -19,6 +19,10 @@ tasks:
   - byta dvärgbrytare
   - ersätta dvärgbrytare
   - ny automatsäkring
+  - byta propp till dvärgbrytare
+  - byta propp mot dvärgbrytare
+  - byta proppar till dvärgbrytare
+  - byta proppar mot dvärgbrytare
   time_source: manual
   atl_refs: []
   manual_time_minutes_per_unit: 25
@@ -47,6 +51,7 @@ tasks:
   - byta jordfelsbrytare
   - ersätta jfb
   - byte av jordfelsbrytare
+  - byta jfb
   time_source: manual
   atl_refs: []
   manual_time_minutes_per_unit: 45
@@ -235,6 +240,8 @@ tasks:
   patterns:
   - byta skymningsrelä
   - ersätta skymningsrelä
+  - byte av skymningsrelä
+  - byta skymningsvakt
   time_source: manual
   atl_refs: []
   manual_time_minutes_per_unit: 30
@@ -290,6 +297,9 @@ tasks:
   patterns:
   - installera timer till uttag
   - montera uttag med timer
+  - uttag med timer
+  - montera timeruttag
+  - sätta in timeruttag
   time_source: manual
   atl_refs: []
   manual_time_minutes_per_unit: 35

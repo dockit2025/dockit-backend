@@ -28,8 +28,6 @@ description: "Dockit custom mapping för vanliga lägenhetsjobb (service/install
 
 tasks:
 
-  tasks:
-
   # ---------------------------------------------------------
   # BADRUM – VENTILATION
   # ---------------------------------------------------------
@@ -218,6 +216,11 @@ tasks:
       - "montera spotlights i badrummet"
       - "installera spottar i badrum"
       - "sätta in IP44 spotlights"
+      - "montera spotar i badrum"
+      - "sätta upp spotar i badrummet"
+      - "installera spotar i badrum"
+      - "montera downlights i badrum"
+      - "sätta in downlights i badrum"
     time_source: "manual"
     atl_refs: []
     manual_time_minutes_per_unit: 50
@@ -268,6 +271,8 @@ tasks:
       - "flytta uttag i badrummet"
       - "flytta ip44 uttag"
       - "ändra placering av uttag i badrum"
+      - "flytta uttaget i badrummet"
+      - "flytta eluttag i badrum"
     time_source: "manual"
     atl_refs: []
     manual_time_minutes_per_unit: 70
@@ -283,6 +288,9 @@ tasks:
     patterns:
       - "installera rakapparatuttag"
       - "montera rakapparatuttag"
+      - "sätta upp rakapparatuttag"
+      - "sätta in rakapparatuttag"
+      - "uttag för rakapparat"
     time_source: "manual"
     atl_refs: []
     manual_time_minutes_per_unit: 40

@@ -35,6 +35,9 @@
     - montera infällda spotlights
     - installera downlights
     - sätta in spotlights i taket
+    - installera infällda spotar
+    - sätta in downlights
+    - montera downlights
   materials:
     - ref: SPOTLIGHT-INF-TAK
       quantity_per_unit: 1
@@ -81,6 +84,11 @@
     - montera spotlights
     - sätta upp spotlights
     - installera spotlight
+    - sätta upp spotar
+    - montera spotar
+    - installera spotar
+    - sätta upp spottar
+    - montera spottar
   materials:
     - ref: SPOTLIGHT-INF-TAK
       quantity_per_unit: 1.0
@@ -105,6 +113,9 @@
   patterns:
     - byta glödlampa
     - lampa trasig
+    - byta lampa
+    - byta lysrör
+    - byta ljuskälla
   materials:
     - ref: LJUSKALLA
       quantity_per_unit: 1
@@ -180,6 +191,9 @@
     - sätta upp taklampa
     - hänga upp taklampa
     - montera plafond
+    - byta taklampa
+    - byta ut taklampan
+    - byta plafond
   materials: []
 - task_id: BYTA-LAMPUTTAG
   label: Byta lamputtag
@@ -253,7 +267,6 @@
     - utebelysning i mark
     - kabel till utebelysning i mark
     - dra kabel i mark till utebelysning
+    - dra kabel i mark
   materials: []
   notes: Schablon per meter. Exakt metod (spade/grävning/rör) hanteras senare.
-    - dra kabel i mark till utebelysning
-    - dra kabel i mark

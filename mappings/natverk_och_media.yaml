@@ -6,7 +6,8 @@ tasks:
       - installera nätverksuttag
       - installera nätverksuttag cat6
       - montera nätverksuttag
-      - nätverksuttag cat6      - installera rj45 uttag
+      - nätverksuttag cat6
+      - installera rj45 uttag
       - sätta upp nätverksuttag
       - montera rj45
       - dra fram nätverksuttag
@@ -368,6 +369,9 @@ tasks:
     patterns:
       - montera nätverksuttag
       - montera rj45-uttag
+      - installera infällt nätverksuttag
+      - montera infällt nätverksuttag
+      - sätta in nätverksuttag i vägg
     time_source: manual
     atl_refs: []
     manual_time_minutes_per_unit: 35
@@ -376,13 +380,3 @@ tasks:
       - nätverksuttag
       - apparatdosa
     notes: Schablonmoment för infällt nätverksuttag.
-
-
-
-
-
-      - installera nätverksuttag
-      - installera nätverksuttag cat6
-      - montera nätverksuttag
-      - nätverksuttag cat6
-

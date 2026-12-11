@@ -108,6 +108,9 @@ tasks:
   - koppla om befintlig brytare till dimmer
   - koppla om till dimmer
   - dimmer för takbelysning
+  - byta brytare till dimmer
+  - byta brytare mot dimmer
+  - byta strömbrytare mot dimmer
   time_source: manual
   atl_refs: []
   manual_time_minutes_per_unit: 30
@@ -199,6 +202,10 @@ tasks:
   category: brytare_och_uttag
   patterns:
   - installera strömbrytare
+  - montera strömbrytare
+  - sätta in strömbrytare
+  - sätta upp strömbrytare
+  - installera ny strömbrytare
   time_source: manual
   atl_refs: []
   manual_time_minutes_per_unit: 30
@@ -230,6 +237,9 @@ tasks:
   patterns:
   - installera apparatdosa i vägg
   - montera apparatdosa infällt
+  - montera apparatdosa i vägg
+  - sätta in apparatdosa i vägg
+  - infälld apparatdosa i vägg
   materials:
   - ref: APPARATDOSA-INF
     quantity_per_unit: 1.0
@@ -250,5 +260,9 @@ tasks:
   gpt_confidence: 0.95
   patterns:
   - installera plejd puck bakom befintlig brytare
+  - installera plejd
+  - sätta in plejd puck
+  - montera plejd
+  - plejd puck bakom brytare
   materials: []
   _auto_generated: true
