@@ -1,0 +1,841 @@
+{
+  "_meta": {
+    "skapad": "2026-12-11",
+    "status": "obekräftad - inget här är bekräftat av Robin",
+    "priser": "GN brutto. Pris i fältet pris_gn följer get_price-ordningen Ahlsell > Storel > Rexel.",
+    "refnamn": "Refnamn utan motsvarighet i mappings eller kartan (t.ex. FQ-1.5-VIT, EXQ-5G6, RK-6-BRUN, JORDFELSBRYTARE-4P-40A) är förslag.",
+    "anvandning": "Flytta en post till material_ref_map.json först när Robin har bekräftat."
+  },
+  "refs": {
+    "APPARATDOSA-INF": {
+      "typ": "alias",
+      "status": "obekräftad",
+      "anteckning": "Alias för APPDOS-INF (samma artikel, namnbyte). Mål-artikeln finns redan i kartan men är inte bekräftad av Robin.",
+      "kandidater": [
+        {
+          "e_nr": "1420186",
+          "katalognamn": "APPARATDOSA 24-39MM 4 STUDSARIMT80253",
+          "pris_gn": 154.0,
+          "enhet": "ST",
+          "kalla": "price_catalog_ahlsell.json",
+          "pris_per_katalog": {
+            "Ahlsell": 154.0,
+            "Rexel": 132.0
+          },
+          "orsak": "Samma artikel som APPDOS-INF i kartan (apparatdosa 24-39 mm, 4 studsar).",
+          "konfidens": "hög"
+        }
+      ]
+    },
+    "BRYTARE-KRON-INF": {
+      "typ": "alias",
+      "status": "obekräftad",
+      "anteckning": "Alias för KRONBRYTARE (1820116, utan ram). Alternativ är komplett kronbrytare med ram.",
+      "kandidater": [
+        {
+          "e_nr": "1820116",
+          "katalognamn": "STRÖMSTÄLLARE KRON VITEXXACT",
+          "pris_gn": 232.0,
+          "enhet": "ST",
+          "kalla": "price_catalog_ahlsell.json",
+          "pris_per_katalog": {
+            "Ahlsell": 232.0,
+            "Storel": 213.0,
+            "Rexel": 303.0
+          },
+          "orsak": "Samma artikel som KRONBRYTARE i kartan. Saknar ram (köps separat).",
+          "konfidens": "medel"
+        },
+        {
+          "e_nr": "1822116",
+          "katalognamn": "STRÖMSTÄLLARE KRON KOMPL VITEXXACT PRIMO",
+          "pris_gn": 333.0,
+          "enhet": "ST",
+          "kalla": "price_catalog_ahlsell.json",
+          "pris_per_katalog": {
+            "Ahlsell": 333.0,
+            "Storel": 293.0,
+            "Rexel": 434.0
+          },
+          "orsak": "Komplett kronbrytare med ram (Exxact Primo).",
+          "konfidens": "medel"
+        }
+      ]
+    },
+    "FESTKLAMMER-VP": {
+      "typ": "ny ref",
+      "status": "obekräftad",
+      "anteckning": "Refen saknar storlek. Momentet DRA-VP-ROR-INFALLT använder VP-ROR-16MM, så 16 mm-klammer föreslås. Stavning: FESTKLAMMER = fästklammer.",
+      "kandidater": [
+        {
+          "e_nr": "1401003",
+          "katalognamn": "KLAMMER 16 SVART VP UVKLAMMER VP UV",
+          "pris_gn": 8.0,
+          "enhet": "ST",
+          "kalla": "price_catalog_ahlsell.json",
+          "pris_per_katalog": {
+            "Ahlsell": 8.0,
+            "Rexel": 7.3
+          },
+          "orsak": "VP-klammer 16 mm (svart, UV).",
+          "konfidens": "låg"
+        },
+        {
+          "e_nr": "1412310",
+          "katalognamn": "RÖRKLAMMER TYP CLIPS 16",
+          "pris_gn": 14.7,
+          "enhet": "ST",
+          "kalla": "price_catalog.json",
+          "pris_per_katalog": {
+            "Storel": 14.7
+          },
+          "orsak": "Rörklammer typ clips 16 mm.",
+          "konfidens": "låg"
+        },
+        {
+          "e_nr": "1424800",
+          "katalognamn": "RÖRKLAMMER TED-R16 N",
+          "pris_gn": 42.25,
+          "enhet": "ST",
+          "kalla": "price_catalog.json",
+          "pris_per_katalog": {
+            "Storel": 42.25
+          },
+          "orsak": "Rörklammer TED-R16 N.",
+          "konfidens": "låg"
+        }
+      ]
+    },
+    "KOPPLINGSMATERIAL-VAGGUTTAG": {
+      "typ": "schablon",
+      "status": "obekräftad",
+      "anteckning": "Ingen enskild artikel i prislistorna. Är en schablonpost för smått material. Robin bestämmer: fast pris, eller en kopplingsklämma per punkt. Kandidaterna är komponenter, inte en direkt motsvarighet.",
+      "kandidater": [
+        {
+          "e_nr": "1441256",
+          "katalognamn": "KOPPLINGSKLÄMMA 3POL ÖPPN.BAR221-423 GREEN (50ST/FRP)",
+          "pris_gn": 18.2,
+          "enhet": "ST",
+          "kalla": "price_catalog_ahlsell.json",
+          "pris_per_katalog": {
+            "Ahlsell": 18.2,
+            "Rexel": 15.9
+          },
+          "orsak": "Wago 221-serien, kopplingsklämma 3-pol öppningsbar. Pris per styck (förpackning 50).",
+          "konfidens": "låg"
+        },
+        {
+          "e_nr": "1441255",
+          "katalognamn": "KOPPLINGSKLÄMMA 2POL ÖPPN.BAR221-422 GREEN (100ST/FRP)",
+          "pris_gn": 14.5,
+          "enhet": "ST",
+          "kalla": "price_catalog_ahlsell.json",
+          "pris_per_katalog": {
+            "Ahlsell": 14.5,
+            "Rexel": 12.7
+          },
+          "orsak": "Wago 221-serien, kopplingsklämma 2-pol öppningsbar. Pris per styck (förpackning 100).",
+          "konfidens": "låg"
+        }
+      ]
+    },
+    "KOPPLINGSMATERIAL-SPOTLIGHT": {
+      "typ": "schablon",
+      "status": "obekräftad",
+      "anteckning": "Ingen enskild artikel i prislistorna. Är en schablonpost för smått material. Robin bestämmer: fast pris, eller en kopplingsklämma per punkt. Kandidaterna är komponenter, inte en direkt motsvarighet.",
+      "kandidater": [
+        {
+          "e_nr": "1441256",
+          "katalognamn": "KOPPLINGSKLÄMMA 3POL ÖPPN.BAR221-423 GREEN (50ST/FRP)",
+          "pris_gn": 18.2,
+          "enhet": "ST",
+          "kalla": "price_catalog_ahlsell.json",
+          "pris_per_katalog": {
+            "Ahlsell": 18.2,
+            "Rexel": 15.9
+          },
+          "orsak": "Wago 221-serien, kopplingsklämma 3-pol öppningsbar. Pris per styck (förpackning 50).",
+          "konfidens": "låg"
+        },
+        {
+          "e_nr": "1441255",
+          "katalognamn": "KOPPLINGSKLÄMMA 2POL ÖPPN.BAR221-422 GREEN (100ST/FRP)",
+          "pris_gn": 14.5,
+          "enhet": "ST",
+          "kalla": "price_catalog_ahlsell.json",
+          "pris_per_katalog": {
+            "Ahlsell": 14.5,
+            "Rexel": 12.7
+          },
+          "orsak": "Wago 221-serien, kopplingsklämma 2-pol öppningsbar. Pris per styck (förpackning 100).",
+          "konfidens": "låg"
+        }
+      ]
+    },
+    "KOPPLINGSMATERIAL-NORMCENTRAL": {
+      "typ": "schablon",
+      "status": "obekräftad",
+      "anteckning": "Ingen enskild artikel i prislistorna. Är en schablonpost för smått material. Robin bestämmer: fast pris, eller en kopplingsklämma per punkt. Kandidaterna är komponenter, inte en direkt motsvarighet.",
+      "kandidater": [
+        {
+          "e_nr": "1441256",
+          "katalognamn": "KOPPLINGSKLÄMMA 3POL ÖPPN.BAR221-423 GREEN (50ST/FRP)",
+          "pris_gn": 18.2,
+          "enhet": "ST",
+          "kalla": "price_catalog_ahlsell.json",
+          "pris_per_katalog": {
+            "Ahlsell": 18.2,
+            "Rexel": 15.9
+          },
+          "orsak": "Wago 221-serien, kopplingsklämma 3-pol öppningsbar. Pris per styck (förpackning 50).",
+          "konfidens": "låg"
+        },
+        {
+          "e_nr": "1441255",
+          "katalognamn": "KOPPLINGSKLÄMMA 2POL ÖPPN.BAR221-422 GREEN (100ST/FRP)",
+          "pris_gn": 14.5,
+          "enhet": "ST",
+          "kalla": "price_catalog_ahlsell.json",
+          "pris_per_katalog": {
+            "Ahlsell": 14.5,
+            "Rexel": 12.7
+          },
+          "orsak": "Wago 221-serien, kopplingsklämma 2-pol öppningsbar. Pris per styck (förpackning 100).",
+          "konfidens": "låg"
+        }
+      ]
+    },
+    "DATAUTTAG-INF": {
+      "typ": "ny ref",
+      "status": "obekräftad",
+      "anteckning": "Momentet DRA-NATVERKSKABEL har quantity_per_unit 0.05 med enheten 'm' (ett uttag per 20 m kabel). Artikeln är ett uttag per styck, så mängden i YAML behöver ses över.",
+      "kandidater": [
+        {
+          "e_nr": "5100177",
+          "katalognamn": "DATAUTTAG KAT 6 UTP 1-VÄGS VITNU341418",
+          "pris_gn": 239.0,
+          "enhet": "ST",
+          "kalla": "price_catalog_ahlsell.json",
+          "pris_per_katalog": {
+            "Ahlsell": 239.0,
+            "Storel": 198.0,
+            "Rexel": 304.0
+          },
+          "orsak": "Datauttag Kat 6 UTP 1-vägs vit.",
+          "konfidens": "medel"
+        },
+        {
+          "e_nr": "1159182",
+          "katalognamn": "DATAUTTAG RJ45 KAT 6 UTP",
+          "pris_gn": 263.0,
+          "enhet": "ST",
+          "kalla": "price_catalog.json",
+          "pris_per_katalog": {
+            "Storel": 263.0
+          },
+          "orsak": "Datauttag RJ45 Kat 6 UTP.",
+          "konfidens": "låg"
+        }
+      ]
+    },
+    "KABEL-NATVERK-CAT6": {
+      "typ": "ny ref",
+      "status": "obekräftad",
+      "anteckning": "Cat6 per meter. Valet av kapslingsklass och färg är Robins att avgöra.",
+      "kandidater": [
+        {
+          "e_nr": "4933473",
+          "katalognamn": "KAT 6 U/UTP 4XP DCA GR SL B305",
+          "pris_gn": 24.0,
+          "enhet": "M",
+          "kalla": "price_catalog_ahlsell.json",
+          "pris_per_katalog": {
+            "Ahlsell": 24.0,
+            "Rexel": 28.25
+          },
+          "orsak": "KAT 6 U/UTP, DCA, grå, 305 m.",
+          "konfidens": "låg"
+        },
+        {
+          "e_nr": "4933493",
+          "katalognamn": "KAT 6 U/UTP 4P DCA VIT B305VDICD416118",
+          "pris_gn": 29.0,
+          "enhet": "M",
+          "kalla": "price_catalog_ahlsell.json",
+          "pris_per_katalog": {
+            "Ahlsell": 29.0,
+            "Storel": 22.3,
+            "Rexel": 33.25
+          },
+          "orsak": "KAT 6 U/UTP, DCA, vit, 305 m.",
+          "konfidens": "låg"
+        },
+        {
+          "e_nr": "4901293",
+          "katalognamn": "U/UTP KAT6 4P LSZH VIT X30539163103-902-26",
+          "pris_gn": 42.5,
+          "enhet": "M",
+          "kalla": "price_catalog_ahlsell.json",
+          "pris_per_katalog": {
+            "Ahlsell": 42.5,
+            "Storel": 19.5,
+            "Rexel": 39.25
+          },
+          "orsak": "U/UTP KAT 6 4P LSZH vit, 305 m.",
+          "konfidens": "låg"
+        }
+      ]
+    },
+    "CAT6-KABEL": {
+      "typ": "ändra",
+      "status": "obekräftad",
+      "anteckning": "Nuvarande 2405213 är en kabelvinda (43 300 kr, enhet ST). Per meter-alternativ, samma som KABEL-NATVERK-CAT6.",
+      "kandidater": [
+        {
+          "e_nr": "4933473",
+          "katalognamn": "KAT 6 U/UTP 4XP DCA GR SL B305",
+          "pris_gn": 24.0,
+          "enhet": "M",
+          "kalla": "price_catalog_ahlsell.json",
+          "pris_per_katalog": {
+            "Ahlsell": 24.0,
+            "Rexel": 28.25
+          },
+          "orsak": "KAT 6 U/UTP, DCA, grå, 305 m.",
+          "konfidens": "låg"
+        },
+        {
+          "e_nr": "4933493",
+          "katalognamn": "KAT 6 U/UTP 4P DCA VIT B305VDICD416118",
+          "pris_gn": 29.0,
+          "enhet": "M",
+          "kalla": "price_catalog_ahlsell.json",
+          "pris_per_katalog": {
+            "Ahlsell": 29.0,
+            "Storel": 22.3,
+            "Rexel": 33.25
+          },
+          "orsak": "KAT 6 U/UTP, DCA, vit, 305 m.",
+          "konfidens": "låg"
+        }
+      ]
+    },
+    "AUTOMAT-10A": {
+      "typ": "ändra",
+      "status": "obekräftad",
+      "anteckning": "Nuvarande 2106502 är C-karakteristik (C10, 6 kA, ABB MCS110). Varför C valdes är okänt. För uttagsgrupper och belysning är B vanligast. Robin avgör B eller C, ampere och fabrikat.",
+      "kandidater": [
+        {
+          "e_nr": "2112003",
+          "katalognamn": "MINIBRYTARE IC60N 1P B10AA9F03110",
+          "pris_gn": 259.0,
+          "enhet": "ST",
+          "kalla": "price_catalog_ahlsell.json",
+          "pris_per_katalog": {
+            "Ahlsell": 259.0,
+            "Storel": 264.0,
+            "Rexel": 238.0
+          },
+          "orsak": "Minibrytare IC60N 1P B10 (Schneider).",
+          "konfidens": "låg"
+        },
+        {
+          "e_nr": "2112005",
+          "katalognamn": "MINIBRYTARE IC60N 1P B16AA9F03116",
+          "pris_gn": 259.0,
+          "enhet": "ST",
+          "kalla": "price_catalog_ahlsell.json",
+          "pris_per_katalog": {
+            "Ahlsell": 259.0,
+            "Storel": 264.0,
+            "Rexel": 244.0
+          },
+          "orsak": "Minibrytare IC60N 1P B16 (Schneider).",
+          "konfidens": "låg"
+        },
+        {
+          "e_nr": "2116633",
+          "katalognamn": "MINIBRYTARE B 1-POL 16A5SY4116-6",
+          "pris_gn": 354.0,
+          "enhet": "ST",
+          "kalla": "price_catalog_ahlsell.json",
+          "pris_per_katalog": {
+            "Ahlsell": 354.0,
+            "Storel": 136.0
+          },
+          "orsak": "Minibrytare B 1-pol 16A (Siemens 5SY4116-6). Från förra rundan. OBS stor prisskillnad mellan listor: Ahlsell 354 mot Storel 136.",
+          "konfidens": "medel"
+        },
+        {
+          "e_nr": "2116631",
+          "katalognamn": "MINIBRYTARE B 1-POL 10A5SY4110-6",
+          "pris_gn": 354.0,
+          "enhet": "ST",
+          "kalla": "price_catalog_ahlsell.json",
+          "pris_per_katalog": {
+            "Ahlsell": 354.0,
+            "Storel": 136.0,
+            "Rexel": 205.0
+          },
+          "orsak": "Minibrytare B 1-pol 10A (Siemens 5SY4110-6). Samma prisavvikelse som ovan.",
+          "konfidens": "låg"
+        }
+      ]
+    },
+    "JORDFELSBRYTARE-4P-40A": {
+      "typ": "ny ref",
+      "status": "obekräftad",
+      "anteckning": "Från förra rundan. 2160617 finns och är verifierad i Ahlsell-listan. Befintliga JORDFELSBRYTARE-TYP-A (2163773) är 3P+N 25A.",
+      "kandidater": [
+        {
+          "e_nr": "2160617",
+          "katalognamn": "JFB 4-POL 40A 30MADFS 4 040-4/0,03-A",
+          "pris_gn": 1710.0,
+          "enhet": "ST",
+          "kalla": "price_catalog_ahlsell.json",
+          "pris_per_katalog": {
+            "Ahlsell": 1710.0
+          },
+          "orsak": "JFB 4-pol 40A 30mA typ A (Doepke DFS 4).",
+          "konfidens": "medel"
+        },
+        {
+          "e_nr": "2160616",
+          "katalognamn": "JFB 4-POL 25A 30MADFS 4 025-4/0,03-A",
+          "pris_gn": 1710.0,
+          "enhet": "ST",
+          "kalla": "price_catalog_ahlsell.json",
+          "pris_per_katalog": {
+            "Ahlsell": 1710.0
+          },
+          "orsak": "Samma modell, 25A.",
+          "konfidens": "låg"
+        }
+      ]
+    },
+    "TAKDOSA": {
+      "typ": "ändra",
+      "status": "obekräftad",
+      "anteckning": "Nuvarande 1420182 är en brandklassad takdosa (1 285 kr). Vanliga takdosor för VP-rör ligger runt 230-270 kr.",
+      "kandidater": [
+        {
+          "e_nr": "1420630",
+          "katalognamn": "TAKDOSA VP-DT 26INKL.PUTSLOCK",
+          "pris_gn": 232.0,
+          "enhet": "ST",
+          "kalla": "price_catalog_ahlsell.json",
+          "pris_per_katalog": {
+            "Ahlsell": 232.0,
+            "Storel": 174.0,
+            "Rexel": 197.0
+          },
+          "orsak": "Takdosa VP-DT 26 med putslock.",
+          "konfidens": "medel"
+        },
+        {
+          "e_nr": "1420620",
+          "katalognamn": "TAKDOSA VP-DT 13",
+          "pris_gn": 243.0,
+          "enhet": "ST",
+          "kalla": "price_catalog_ahlsell.json",
+          "pris_per_katalog": {
+            "Ahlsell": 243.0,
+            "Storel": 199.0,
+            "Rexel": 206.0
+          },
+          "orsak": "Takdosa VP-DT 13.",
+          "konfidens": "låg"
+        },
+        {
+          "e_nr": "1420640",
+          "katalognamn": "TAKDOSA VP-DT 53",
+          "pris_gn": 267.0,
+          "enhet": "ST",
+          "kalla": "price_catalog_ahlsell.json",
+          "pris_per_katalog": {
+            "Ahlsell": 267.0,
+            "Storel": 202.0,
+            "Rexel": 228.0
+          },
+          "orsak": "Takdosa VP-DT 53.",
+          "konfidens": "låg"
+        },
+        {
+          "e_nr": "1422610",
+          "katalognamn": "TAKDOSA 13/26AU70",
+          "pris_gn": 267.0,
+          "enhet": "ST",
+          "kalla": "price_catalog_ahlsell.json",
+          "pris_per_katalog": {
+            "Ahlsell": 267.0,
+            "Storel": 215.0,
+            "Rexel": 187.0
+          },
+          "orsak": "Takdosa 13/26 AU70.",
+          "konfidens": "låg"
+        }
+      ]
+    },
+    "KOPPLINGSDOSA-TAK": {
+      "typ": "alias",
+      "status": "obekräftad",
+      "anteckning": "Namnbyte för takdosa. Samma kandidater som TAKDOSA.",
+      "kandidater": [
+        {
+          "e_nr": "1420630",
+          "katalognamn": "TAKDOSA VP-DT 26INKL.PUTSLOCK",
+          "pris_gn": 232.0,
+          "enhet": "ST",
+          "kalla": "price_catalog_ahlsell.json",
+          "pris_per_katalog": {
+            "Ahlsell": 232.0,
+            "Storel": 174.0,
+            "Rexel": 197.0
+          },
+          "orsak": "Takdosa VP-DT 26 med putslock.",
+          "konfidens": "medel"
+        }
+      ]
+    },
+    "WAGO-3LED": {
+      "typ": "ändra",
+      "status": "obekräftad",
+      "anteckning": "Nuvarande 1156261 är en förkonfektionerad ledning (Wago 3-pol, 0,6 m), inte en klämma. Okänt vad refen avsåg.",
+      "kandidater": [
+        {
+          "e_nr": "1441256",
+          "katalognamn": "KOPPLINGSKLÄMMA 3POL ÖPPN.BAR221-423 GREEN (50ST/FRP)",
+          "pris_gn": 18.2,
+          "enhet": "ST",
+          "kalla": "price_catalog_ahlsell.json",
+          "pris_per_katalog": {
+            "Ahlsell": 18.2,
+            "Rexel": 15.9
+          },
+          "orsak": "Wago 221, 3-pol öppningsbar kopplingsklämma.",
+          "konfidens": "låg"
+        },
+        {
+          "e_nr": "1156261",
+          "katalognamn": "ANSL LEDN 3-POL WAGO 0.6M PVCGKWAD03006",
+          "pris_gn": 246.0,
+          "enhet": "ST",
+          "kalla": "price_catalog_ahlsell.json",
+          "pris_per_katalog": {
+            "Ahlsell": 246.0
+          },
+          "orsak": "Behåll nuvarande: anslutningsledning 3-pol 0,6 m (PVC).",
+          "konfidens": "låg"
+        }
+      ]
+    },
+    "WAGO-5LED": {
+      "typ": "ändra",
+      "status": "obekräftad",
+      "anteckning": "Nuvarande 1156263 är en 3-polig ledning på 2,5 m. Namnet säger 5.",
+      "kandidater": [
+        {
+          "e_nr": "1441257",
+          "katalognamn": "KOPPLINGSKLÄMMA 5POL ÖPPN.BAR221-425 GREEN (25ST/FRP",
+          "pris_gn": 29.0,
+          "enhet": "ST",
+          "kalla": "price_catalog_ahlsell.json",
+          "pris_per_katalog": {
+            "Ahlsell": 29.0,
+            "Rexel": 25.25
+          },
+          "orsak": "Wago 221, 5-pol öppningsbar kopplingsklämma.",
+          "konfidens": "låg"
+        },
+        {
+          "e_nr": "1158274",
+          "katalognamn": "ANSL LEDN 5-POL WAGO 2,5M",
+          "pris_gn": 833.0,
+          "enhet": "ST",
+          "kalla": "price_catalog.json",
+          "pris_per_katalog": {
+            "Storel": 833.0,
+            "Rexel": 1565.0
+          },
+          "orsak": "Anslutningsledning 5-pol Wago 2,5 m.",
+          "konfidens": "låg"
+        }
+      ]
+    },
+    "KANAL-PLAST": {
+      "typ": "enhetsomräkning",
+      "status": "obekräftad",
+      "anteckning": "Priset gäller per längd (ST). Längden är 2,1 m enligt produktsidorna hos Ahlsell och Rexel (inte i prislistorna). Pris per meter är beräknat. Mapping använder quantity_per_unit 1 per meter, vilket ger ca 2,1 gånger för högt pris.",
+      "kandidater": [
+        {
+          "e_nr": "1169636",
+          "katalognamn": "MINIKANAL 18X20 BT PVC VITISM14325P",
+          "pris_gn": 198.0,
+          "enhet": "ST",
+          "kalla": "price_catalog_ahlsell.json",
+          "pris_per_katalog": {
+            "Ahlsell": 198.0,
+            "Storel": 164.0,
+            "Rexel": 250.0
+          },
+          "orsak": "Minikanal 18x20 BT PVC vit, längd 2,1 m.",
+          "konfidens": "hög",
+          "langd_m": 2.1,
+          "pris_per_meter_beraknat": 94.29,
+          "langdkalla": "ahlsell.se och rexel.se produktsida (webb)"
+        }
+      ]
+    },
+    "KABELKANAL-VIT": {
+      "typ": "enhetsomräkning",
+      "status": "obekräftad",
+      "anteckning": "Priset gäller per längd (ST). Längd 2,1 m enligt Ahlsells produktsida. Pris per meter är beräknat.",
+      "kandidater": [
+        {
+          "e_nr": "1169634",
+          "katalognamn": "MINIKANAL 12X20 BT PVC VITRAL 9003",
+          "pris_gn": 133.0,
+          "enhet": "ST",
+          "kalla": "price_catalog_ahlsell.json",
+          "pris_per_katalog": {
+            "Ahlsell": 133.0,
+            "Storel": 107.0,
+            "Rexel": 169.0
+          },
+          "orsak": "Minikanal 12x20 BT PVC vit, längd 2,1 m.",
+          "konfidens": "hög",
+          "langd_m": 2.1,
+          "pris_per_meter_beraknat": 63.33,
+          "langdkalla": "ahlsell.se produktsida (webb)"
+        }
+      ]
+    },
+    "FQ-1.5-VIT": {
+      "typ": "ny ref",
+      "status": "obekräftad",
+      "anteckning": "FK/FQ per färg. FQ är halogenfri efterföljare till FK (K till Q). Inte bekräftat. Samma serie som befintliga FQ-1.5-BLA/BRUN/SVART.",
+      "kandidater": [
+        {
+          "e_nr": "0439512",
+          "katalognamn": "FQ 1,5 MM VIT 100MH07Z1-R",
+          "pris_gn": 13.8,
+          "enhet": "M",
+          "kalla": "price_catalog_ahlsell.json",
+          "pris_per_katalog": {
+            "Ahlsell": 13.8
+          },
+          "orsak": "FQ 1,5 mm vit 100 m (H07Z1-R).",
+          "konfidens": "medel"
+        }
+      ]
+    },
+    "FQ-2.5-VIT": {
+      "typ": "ny ref",
+      "status": "obekräftad",
+      "anteckning": "Som ovan, 2,5 mm.",
+      "kandidater": [
+        {
+          "e_nr": "0439612",
+          "katalognamn": "FQ 2,5 MM VIT 100MH07Z1-R",
+          "pris_gn": 23.5,
+          "enhet": "M",
+          "kalla": "price_catalog_ahlsell.json",
+          "pris_per_katalog": {
+            "Ahlsell": 23.5
+          },
+          "orsak": "FQ 2,5 mm vit 100 m (H07Z1-R).",
+          "konfidens": "medel"
+        }
+      ]
+    },
+    "FQ-1.5-GRA": {
+      "typ": "ny ref",
+      "status": "obekräftad",
+      "anteckning": "FK/FQ per färg. FQ är halogenfri efterföljare till FK (K till Q). Inte bekräftat. Samma serie som befintliga FQ-1.5-BLA/BRUN/SVART.",
+      "kandidater": [
+        {
+          "e_nr": "0439442",
+          "katalognamn": "FQ 1,5 MM GRÅ 100MH07Z1-R",
+          "pris_gn": 13.8,
+          "enhet": "M",
+          "kalla": "price_catalog_ahlsell.json",
+          "pris_per_katalog": {
+            "Ahlsell": 13.8
+          },
+          "orsak": "FQ 1,5 mm gra 100 m (H07Z1-R).",
+          "konfidens": "medel"
+        }
+      ]
+    },
+    "FQ-2.5-GRA": {
+      "typ": "ny ref",
+      "status": "obekräftad",
+      "anteckning": "Som ovan, 2,5 mm.",
+      "kandidater": [
+        {
+          "e_nr": "0439542",
+          "katalognamn": "FQ 2,5 MM GRÅ 100MH07Z1-R",
+          "pris_gn": 23.5,
+          "enhet": "M",
+          "kalla": "price_catalog_ahlsell.json",
+          "pris_per_katalog": {
+            "Ahlsell": 23.5
+          },
+          "orsak": "FQ 2,5 mm gra 100 m (H07Z1-R).",
+          "konfidens": "medel"
+        }
+      ]
+    },
+    "FQ-1.5-GRONGUL": {
+      "typ": "ny ref",
+      "status": "obekräftad",
+      "anteckning": "FK/FQ per färg. FQ är halogenfri efterföljare till FK (K till Q). Inte bekräftat. Samma serie som befintliga FQ-1.5-BLA/BRUN/SVART.",
+      "kandidater": [
+        {
+          "e_nr": "0439492",
+          "katalognamn": "FQ 1,5 MM GRÖN/GUL 100MH07Z1-R",
+          "pris_gn": 13.8,
+          "enhet": "M",
+          "kalla": "price_catalog_ahlsell.json",
+          "pris_per_katalog": {
+            "Ahlsell": 13.8
+          },
+          "orsak": "FQ 1,5 mm grongul 100 m (H07Z1-R).",
+          "konfidens": "medel"
+        }
+      ]
+    },
+    "FQ-2.5-GRONGUL": {
+      "typ": "ny ref",
+      "status": "obekräftad",
+      "anteckning": "Som ovan, 2,5 mm.",
+      "kandidater": [
+        {
+          "e_nr": "0439592",
+          "katalognamn": "FQ 2,5 MM GRÖN/GUL 100MH07Z1-R",
+          "pris_gn": 23.5,
+          "enhet": "M",
+          "kalla": "price_catalog_ahlsell.json",
+          "pris_per_katalog": {
+            "Ahlsell": 23.5
+          },
+          "orsak": "FQ 2,5 mm grongul 100 m (H07Z1-R).",
+          "konfidens": "medel"
+        }
+      ]
+    },
+    "FQ-1.5-ORANGE": {
+      "typ": "ny ref",
+      "status": "obekräftad",
+      "anteckning": "FK/FQ per färg. FQ är halogenfri efterföljare till FK (K till Q). Inte bekräftat. Samma serie som befintliga FQ-1.5-BLA/BRUN/SVART.",
+      "kandidater": [
+        {
+          "e_nr": "0439502",
+          "katalognamn": "FQ 1,5 MM ORANGE 100MH07Z1-R",
+          "pris_gn": 13.8,
+          "enhet": "M",
+          "kalla": "price_catalog_ahlsell.json",
+          "pris_per_katalog": {
+            "Ahlsell": 13.8
+          },
+          "orsak": "FQ 1,5 mm orange 100 m (H07Z1-R).",
+          "konfidens": "medel"
+        }
+      ]
+    },
+    "FQ-2.5-ORANGE": {
+      "typ": "ny ref",
+      "status": "obekräftad",
+      "anteckning": "Som ovan, 2,5 mm.",
+      "kandidater": [
+        {
+          "e_nr": "0439602",
+          "katalognamn": "FQ 2,5 MM ORANGE 100MH07Z1-R",
+          "pris_gn": 23.5,
+          "enhet": "M",
+          "kalla": "price_catalog_ahlsell.json",
+          "pris_per_katalog": {
+            "Ahlsell": 23.5
+          },
+          "orsak": "FQ 2,5 mm orange 100 m (H07Z1-R).",
+          "konfidens": "medel"
+        }
+      ]
+    },
+    "EXQ-5G6": {
+      "typ": "ny ref",
+      "status": "obekräftad",
+      "anteckning": "Ingen EXQ 5G6 finns i prislistorna (EXQ-serien i Ahlsell slutar på 5G2,5). Närmaste 5G6-kablar är FXQ. Robin avgör typ.",
+      "kandidater": [
+        {
+          "e_nr": "0012970",
+          "katalognamn": "FXQ 5G6(*5)",
+          "pris_gn": 248.0,
+          "enhet": "M",
+          "kalla": "price_catalog_ahlsell.json",
+          "pris_per_katalog": {
+            "Ahlsell": 248.0
+          },
+          "orsak": "FXQ 5G6, per meter.",
+          "konfidens": "låg"
+        },
+        {
+          "e_nr": "0012975",
+          "katalognamn": "FXQ 5G6 T500(*0)",
+          "pris_gn": 238.0,
+          "enhet": "M",
+          "kalla": "price_catalog_ahlsell.json",
+          "pris_per_katalog": {
+            "Ahlsell": 238.0
+          },
+          "orsak": "FXQ 5G6 T500 (trumma).",
+          "konfidens": "låg"
+        },
+        {
+          "e_nr": "0017040",
+          "katalognamn": "RXQ 5G6 0,6/1KV DCA",
+          "pris_gn": 199.0,
+          "enhet": "M",
+          "kalla": "price_catalog.json",
+          "pris_per_katalog": {
+            "Storel": 199.0
+          },
+          "orsak": "RXQ 5G6 0,6/1 kV DCA.",
+          "konfidens": "låg"
+        }
+      ]
+    },
+    "RK-6-BRUN": {
+      "typ": "ny ref",
+      "status": "obekräftad",
+      "anteckning": "Från koordinatorn (0389132, verifierad: RK 6 brun, 90 °C). Övriga färger har samma pris: svart 0389102, vit 0389112, blå 0389122, grön/gul 0389142, grå 0389152. Billigare RK 6 utan 90 °C finns i Storel (t.ex. 0316682, 25,75 kr).",
+      "kandidater": [
+        {
+          "e_nr": "0389132",
+          "katalognamn": "RK 6 BRUN H07V2-K 90C R100(*2)",
+          "pris_gn": 70.5,
+          "enhet": "M",
+          "kalla": "price_catalog_ahlsell.json",
+          "pris_per_katalog": {
+            "Ahlsell": 70.5
+          },
+          "orsak": "RK 6 brun H07V2-K 90 °C R100.",
+          "konfidens": "hög"
+        },
+        {
+          "e_nr": "0316682",
+          "katalognamn": "RK 6 BRUN R100",
+          "pris_gn": 25.75,
+          "enhet": "M",
+          "kalla": "price_catalog.json",
+          "pris_per_katalog": {
+            "Storel": 25.75,
+            "Rexel": 63.0
+          },
+          "orsak": "RK 6 brun R100 (utan 90 °C).",
+          "konfidens": "låg"
+        }
+      ]
+    }
+  }
+}

@@ -7,6 +7,7 @@ from typing import Any, Dict, Optional
 from fastapi import APIRouter, HTTPException, Query, Depends
 
 from src.server.api.quotes import verify_api_key  # återanvänd samma API-nyckelkontroll
+from src.services import catalog_io
 from src.services.pricing import PRICE_CATALOG_DIR, PRICE_CATALOG_PRIMARY, PRICE_CATALOG_AHLSELL
 
 router = APIRouter(
@@ -36,20 +37,15 @@ def _load_detailed_price_catalog() -> Dict[str, Dict[str, Any]]:
 
     def _load_single_catalog(path: Path) -> Dict[str, Dict[str, Any]]:
         try:
-            with path.open("r", encoding="utf-8") as f:
-                data = json.load(f) or []
+            data = catalog_io.load_catalog_file(path)
         except Exception as e:
             print(f"[articles] Kunde inte läsa prislista {path}: {e}", file=sys.stderr)
             return {}
 
-        result: Dict[str, Dict[str, Any]] = {}
-        if not isinstance(data, list):
-            print(
-                f"[articles] Prislista {path} förväntas vara en lista med rader",
-                file=sys.stderr,
-            )
-            return result
+        return _rows_to_dict(data)
 
+    def _rows_to_dict(data: list) -> Dict[str, Dict[str, Any]]:
+        result: Dict[str, Dict[str, Any]] = {}
         for row in data:
             if not isinstance(row, dict):
                 continue
@@ -66,12 +62,12 @@ def _load_detailed_price_catalog() -> Dict[str, Dict[str, Any]]:
     merged: Dict[str, Dict[str, Any]] = {}
 
     # 1) Ahlsell – högst prioritet
-    if PRICE_CATALOG_AHLSELL.exists():
-        ahlsell = _load_single_catalog(PRICE_CATALOG_AHLSELL)
+    if catalog_io.ahlsell_available(PRICE_CATALOG_DIR):
+        ahlsell = _rows_to_dict(catalog_io.load_ahlsell_rows(PRICE_CATALOG_DIR))
         merged.update(ahlsell)
     else:
         print(
-            f"[articles] Hittar inte Ahlsell-prislista på {PRICE_CATALOG_AHLSELL}",
+            f"[articles] Hittar inte Ahlsell-prislista i {PRICE_CATALOG_DIR}",
             file=sys.stderr,
         )
 

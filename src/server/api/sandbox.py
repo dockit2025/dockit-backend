@@ -215,6 +215,7 @@ class SandboxInterpretRequest(BaseModel):
     text: Optional[str] = None
     customer_email: Optional[str] = None
     customer_name: Optional[str] = None
+    craftsman_id: Optional[str] = None
     apply_rot: bool = False
 
 
@@ -281,6 +282,7 @@ def sandbox_interpret(payload: SandboxInterpretRequest, session: Session = Depen
     draft_payload = QuoteDraftIn(
         customer_name=payload.customer_name or "Sandbox-kund",
         customer_email=payload.customer_email,
+        craftsman_id=payload.craftsman_id,
         job_summary=summary.strip(),
         lines=[],
         apply_rot=payload.apply_rot,

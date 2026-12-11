@@ -14,7 +14,7 @@ from src.rot_calculator import RotConfig, apply_rot_to_lines
 from src.services.atl_lookup import get_atl_time_minutes
 
 # Prislogik
-from src.services.pricing import get_price
+from src.services.pricing import get_price, price_notice_for, price_quote_line
 from src.services.work_profiles import load_work_profiles
 
 # Standardtimpris för arbete (kan ändras på ett ställe)
@@ -461,6 +461,11 @@ def make_draft(*, payload: QuoteDraftIn, session: Session, interpretation_overri
         or getattr(payload, "customer_name", None)
     )
 
+    # Hantverkaren (äger rabattbrev/påslag) är skild från slutkunden ovan.
+    craftsman_id: Optional[str] = (str(getattr(payload, "craftsman_id", None) or "").strip() or None)
+    quote_markup_percent = getattr(payload, 'markup_percent', None)
+    quote_markup_scope = getattr(payload, 'markup_scope', None)
+
     for l in out_lines:
         if l.get("kind") != "material":
             # se till att work-rader åtminstone har korrekt line_total
@@ -477,15 +482,42 @@ def make_draft(*, payload: QuoteDraftIn, session: Session, interpretation_overri
             l["line_total_sek"] = qty_existing * unit_price_existing
             continue
 
+        qty = float(l.get("qty", 0) or 0.0)
+
+        if craftsman_id:
+            # Netto (hantverkarens rabattbrev) + påslag; fast kundpris går före.
+            priced = price_quote_line(
+                craftsman_id=craftsman_id,
+                customer_id=customer_id,
+                article_ref=str(ref),
+                quote_markup_pct=quote_markup_percent,
+                quote_markup_scope=quote_markup_scope,
+            )
+            l["unit_price_sek"] = priced["unit_price_sek"]
+            l["line_total_sek"] = qty * priced["unit_price_sek"]
+            for k in (
+                "price_source", "price_warning", "wholesaler", "gross_sek",
+                "discount_pct", "discount_source", "net_sek",
+                "markup_pct", "markup_source",
+            ):
+                l[k] = priced[k]
+            continue
+
         unit_price = get_price(customer_id, str(ref))
         l["unit_price_sek"] = unit_price
-        qty = float(l.get("qty", 0) or 0.0)
         l["line_total_sek"] = qty * unit_price
 
     # 3d) Optional markup (före ROT)
-    markup_percent = getattr(payload, 'markup_percent', None)
-    markup_scope = getattr(payload, 'markup_scope', None)
-    _apply_markup_to_lines(out_lines, markup_percent, markup_scope)
+    markup_percent = quote_markup_percent
+    markup_scope = quote_markup_scope
+    if craftsman_id:
+        # Materialrader som prissatts via price_quote_line har redan fått sitt påslag
+        # (offert -> slutkund -> standard). Offertens påslag gäller här bara övriga rader
+        # (arbete och manuellt prissatta rader).
+        unpriced = [l for l in out_lines if "price_source" not in l]
+        _apply_markup_to_lines(unpriced, markup_percent, markup_scope)
+    else:
+        _apply_markup_to_lines(out_lines, markup_percent, markup_scope)
 
     # 4) Subtotal (före ROT)
     subtotal = 0.0
@@ -540,6 +572,13 @@ def make_draft(*, payload: QuoteDraftIn, session: Session, interpretation_overri
         "interpreted_work_hours": interpreted_hours,
         "lines": out_lines,
     }
+
+    if craftsman_id:
+        result["craftsman_id"] = craftsman_id
+        result["has_price_warnings"] = any(l.get("price_warning") for l in out_lines)
+        notice = price_notice_for(craftsman_id)
+        if notice:
+            result["price_notice"] = notice
 
     if rot_summary is not None:
         result["rot_summary"] = rot_summary
@@ -771,6 +810,9 @@ def material_draft(*, payload: MaterialDraftIn, session: Session) -> Dict[str, A
 
     material_items = getattr(payload, "material_items", []) or []
 
+    # Hantverkaren (rabattbrev/påslag), skild från slutkunden. Valfri.
+    craftsman_id: Optional[str] = (str(getattr(payload, "craftsman_id", None) or "").strip() or None)
+
     out_lines: List[Dict[str, Any]] = []
 
     # 1) Bygg materialrader + underlag för arbetstid
@@ -796,16 +838,32 @@ def material_draft(*, payload: MaterialDraftIn, session: Session) -> Dict[str, A
 
         material_desc = raw or material_ref or "Material"
 
-        out_lines.append(
-            {
-                "kind": "material",
-                "ref": material_ref,
-                "description": material_desc,
-                "qty": qty,
-                "unit_price_sek": unit_price,
-                "line_total_sek": line_total,
-            }
-        )
+        material_line: Dict[str, Any] = {
+            "kind": "material",
+            "ref": material_ref,
+            "description": material_desc,
+            "qty": qty,
+            "unit_price_sek": unit_price,
+            "line_total_sek": line_total,
+        }
+
+        if craftsman_id and ref_for_pricing:
+            # Samma nettopris-/påslagslogik som i make_draft.
+            priced = price_quote_line(
+                craftsman_id=craftsman_id,
+                customer_id=customer_id,
+                article_ref=str(ref_for_pricing),
+            )
+            material_line["unit_price_sek"] = priced["unit_price_sek"]
+            material_line["line_total_sek"] = qty * priced["unit_price_sek"]
+            for k in (
+                "price_source", "price_warning", "wholesaler", "gross_sek",
+                "discount_pct", "discount_source", "net_sek",
+                "markup_pct", "markup_source",
+            ):
+                material_line[k] = priced[k]
+
+        out_lines.append(material_line)
 
         # 2) Work profiles → samla upp hur mycket arbete vi ska göra per task-id
         if not material_ref:
@@ -921,6 +979,13 @@ def material_draft(*, payload: MaterialDraftIn, session: Session) -> Dict[str, A
         "lines": out_lines,
         "mode": "material",
     }
+
+    if craftsman_id:
+        result["craftsman_id"] = craftsman_id
+        result["has_price_warnings"] = any(l.get("price_warning") for l in out_lines)
+        notice = price_notice_for(craftsman_id)
+        if notice:
+            result["price_notice"] = notice
 
     if rot_summary is not None:
         result["rot_summary"] = rot_summary
