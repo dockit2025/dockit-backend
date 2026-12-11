@@ -266,14 +266,15 @@ def test_gpt_quantity_override_includes_setup_once():
 
     task = _task("byta_automatsakringar")
     interpretation, unmatched = build_interpretation_from_gpt_matches(
-        job_text="byta automatsäkringar",
-        segments=[{"segment_id": "s1", "segment_text": "byta automatsäkringar"}],
+        job_text="byta 10 automatsäkringar",
+        segments=[{"segment_id": "s1", "segment_text": "byta 10 automatsäkringar"}],
         matches=[
             {
                 "segment_id": "s1",
-                "segment_text": "byta automatsäkringar",
+                "segment_text": "byta 10 automatsäkringar",
                 "matched_task_id": "byta_automatsakringar",
                 "quantity": 10,
+                "confidence": 0.95,
             }
         ],
         all_tasks=[task],
@@ -289,19 +290,21 @@ def test_gpt_trunking_keeps_metre_labour_and_piece_material():
     from src.server.api.sandbox_gpt_quote import build_interpretation_from_gpt_matches
 
     task = _task("lagga_kabel_i_list")
-    interpretation, _unmatched = build_interpretation_from_gpt_matches(
-        job_text="lägga kabel i list",
-        segments=[{"segment_id": "s1", "segment_text": "lägga kabel i list"}],
+    interpretation, unmatched = build_interpretation_from_gpt_matches(
+        job_text="lägga 10 meter kabel i list",
+        segments=[{"segment_id": "s1", "segment_text": "lägga 10 meter kabel i list"}],
         matches=[
             {
                 "segment_id": "s1",
-                "segment_text": "lägga kabel i list",
+                "segment_text": "lägga 10 meter kabel i list",
                 "matched_task_id": "lagga_kabel_i_list",
                 "quantity": 10,
+                "confidence": 0.95,
             }
         ],
         all_tasks=[task],
     )
+    assert unmatched == []
     built = interpretation["tasks"][0]
     assert built["time_minutes_total"] == pytest.approx(48)
     lines = _build_material_lines_from_interpretation(interpretation)
