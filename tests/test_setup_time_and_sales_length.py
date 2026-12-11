@@ -2,7 +2,7 @@
 Setup-tid (en gång per uppgiftsrad) och försäljningslängd för kanal/list.
 
 Ägarens värden 2026-12-11:
-  automatsäkring: 15 min + 5 min/st
+  automatsäkring och dvärgbrytare, byte och ny i befintlig central: 15 min + 5 min/st
   ny jordfelsbrytare: 30 min + 20 min/st
   byta jordfelsbrytare: 20 min + 15 min/st
   KANAL-PLAST: säljs i 2 m, arbetstid fortfarande per meter
@@ -354,12 +354,41 @@ def test_legacy_time_calc_adds_setup_once_per_line():
     assert compute_time_for_task(without_setup, quantity=2).time_h_total == pytest.approx(1.0)
 
 
+def test_new_breaker_in_existing_panel_is_separate_from_replacement():
+    installed = interpret_free_text("montera två nya automater i centralen")
+    assert [t["task_id"] for t in installed["tasks"]] == ["installera_ny_automat_i_central"]
+    task = installed["tasks"][0]
+    assert task["quantity"] == pytest.approx(2)
+    assert task["time_minutes_per_unit"] == pytest.approx(5)
+    assert task["time_minutes_setup"] == pytest.approx(15)
+    assert task["time_minutes_total"] == pytest.approx(25)
+    assert task.get("materials") in (None, [])
+
+    replaced = interpret_free_text("byt en dvärgbrytare")
+    assert [t["task_id"] for t in replaced["tasks"]] == ["byta_dvargbrytare"]
+    one = replaced["tasks"][0]
+    assert one["quantity"] == pytest.approx(1)
+    assert one["time_minutes_total"] == pytest.approx(20)
+
+
+def test_ny_automatsakring_pattern_belongs_to_the_new_task():
+    replacement = _task("byta_dvargbrytare")
+    assert "ny automatsäkring" not in replacement["patterns"]
+    assert replacement["manual_time_minutes_per_unit"] == 5
+    assert replacement["manual_time_setup_minutes"] == 15
+    assert replacement["material_suggestions"] == ["dvärgbrytare"]
+    assert "materials" not in replacement
+
+    installed = _task("installera_ny_automat_i_central")
+    assert "ny automatsäkring" in installed["patterns"]
+    assert installed["manual_time_setup_minutes"] == 15
+    assert installed["manual_time_minutes_per_unit"] == 5
+    assert installed["material_suggestions"] == ["dvärgbrytare"]
+    assert "materials" not in installed
+    assert installed["_mapping_file"] == "felsokning_och_service.yaml"
+
+
 def test_tasks_that_were_not_confirmed_keep_their_time():
-    # Ingen egen uppgift för "installera ny säkring i befintlig central".
-    # byta_dvargbrytare är byte av en enstaka dvärgbrytare och ska vara orörd.
-    single = _task("byta_dvargbrytare")
-    assert single["manual_time_minutes_per_unit"] == 25
-    assert "manual_time_setup_minutes" not in single
 
     cable = _task("lagga_kabel_i_list")
     assert cable["manual_time_minutes_per_unit"] == 5

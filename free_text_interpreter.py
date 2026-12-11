@@ -153,6 +153,7 @@ def _detect_quantity_from_context(
     """
     Försöker hitta antal i närheten av pattern.
     - ex. "3 vägguttag" → 3
+    - ex. "två nya automater" → 2 (närmaste talord före mönstrets sista ord)
     - hanterar både siffror och talord.
     """
     text_l = free_text.lower()
@@ -193,10 +194,10 @@ def _detect_quantity_from_context(
             pass
 
     words = re.findall(r"[a-zåäöA-ZÅÄÖ]+", context)
-    if words:
-        last_ctx_word = words[-1].lower()
-        if last_ctx_word in SWEDISH_NUMBER_WORDS:
-            return float(SWEDISH_NUMBER_WORDS[last_ctx_word])
+    for word in reversed(words):
+        number = SWEDISH_NUMBER_WORDS.get(word.lower())
+        if number:
+            return float(number)
 
     return default_quantity
 
