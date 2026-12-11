@@ -12,6 +12,7 @@ from pydantic import BaseModel
 
 # Återanvänd API-nyckelkontrollen från quotes.py
 from src.server.api.quotes import verify_api_key
+from src.services import catalog_io
 
 CATALOG_DIR = Path("knowledge") / "catalogs"
 PRIMARY_CATALOG = CATALOG_DIR / "price_catalog.json"
@@ -50,16 +51,16 @@ def _load_single_catalog(path: Path) -> List[Dict[str, Any]]:
     ]
     """
     try:
-        with path.open("r", encoding="utf-8") as f:
-            data = json.load(f) or []
+        data = catalog_io.load_catalog_file(path)
     except Exception as e:  # noqa: BLE001
         _stderr(f"Kunde inte läsa prislista {path}: {e}")
         return []
 
-    if not isinstance(data, list):
-        _stderr(f"Prislista {path} förväntas vara en lista med rader.")
-        return []
+    return _normalize_rows(data)
 
+
+def _normalize_rows(data: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Dict-rader -> {artikelnummer, benamning, enhet, gn_pris}."""
     rows: List[Dict[str, Any]] = []
     for row in data:
         if not isinstance(row, dict):
@@ -116,12 +117,19 @@ def _load_merged_catalog() -> Dict[str, Dict[str, Any]]:
     else:
         _stderr(f"Hittar inte primär prislista på {PRIMARY_CATALOG}")
 
-    # 2) Övriga prislistor: price_catalog_*.json
+    # 2) Övriga prislistor: Ahlsell (delad/slimmad eller gammal enfil), sedan price_catalog_*.json
+    extra_lists: List[tuple] = []
+    if catalog_io.ahlsell_available(CATALOG_DIR):
+        extra_lists.append(("Ahlsell", _normalize_rows(catalog_io.load_ahlsell_rows(CATALOG_DIR))))
+
     for extra_path in CATALOG_DIR.glob("price_catalog_*.json"):
         if extra_path.resolve() == PRIMARY_CATALOG.resolve():
             continue
+        if extra_path.name == catalog_io.AHLSELL_LEGACY_FILENAME:
+            continue  # läses ovan via catalog_io
+        extra_lists.append((extra_path.name, _load_single_catalog(extra_path)))
 
-        extra_rows = _load_single_catalog(extra_path)
+    for extra_name, extra_rows in extra_lists:
         added = 0
         for row in extra_rows:
             art = row["artikelnummer"]
@@ -131,7 +139,7 @@ def _load_merged_catalog() -> Dict[str, Dict[str, Any]]:
                 added += 1
 
         _stderr(
-            f"Läste extra prislista {extra_path.name}: {len(extra_rows)} rader, {added} nya artiklar."
+            f"Läste extra prislista {extra_name}: {len(extra_rows)} rader, {added} nya artiklar."
         )
 
     _stderr(f"Mergad katalog innehåller totalt {len(merged)} artiklar.")

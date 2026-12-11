@@ -8,7 +8,7 @@ from pathlib import Path
 from decimal import Decimal
 from typing import Any, Dict, Optional, Tuple
 
-from src.services import rabattbrev
+from src.services import catalog_io, rabattbrev
 from src.services.favorites import get_favorite_article
 
 # Projektrot, t.ex. D:\dockit-ai
@@ -105,22 +105,8 @@ def _load_price_catalog() -> Dict[str, float]:
         )
         return {}
 
-    def _load_single_catalog(path: Path) -> Dict[str, float]:
-        try:
-            with path.open("r", encoding="utf-8") as f:
-                data = json.load(f) or []
-        except Exception as e:  # noqa: BLE001
-            print(f"[pricing] Kunde inte läsa prislista {path}: {e}", file=sys.stderr)
-            return {}
-
+    def _rows_to_prices(data: list) -> Dict[str, float]:
         result: Dict[str, float] = {}
-        if not isinstance(data, list):
-            print(
-                f"[pricing] Prislista {path} förväntas vara en lista med rader",
-                file=sys.stderr,
-            )
-            return result
-
         for row in data:
             if not isinstance(row, dict):
                 continue
@@ -139,20 +125,28 @@ def _load_price_catalog() -> Dict[str, float]:
 
         return result
 
+    def _load_single_catalog(path: Path) -> Dict[str, float]:
+        try:
+            data = catalog_io.load_catalog_file(path)
+        except Exception as e:  # noqa: BLE001
+            print(f"[pricing] Kunde inte läsa prislista {path}: {e}", file=sys.stderr)
+            return {}
+        return _rows_to_prices(data)
+
     merged: Dict[str, float] = {}
 
-    # 1) Ahlsell – kontraktspriser har högst prioritet
-    if PRICE_CATALOG_AHLSELL.exists():
-        ahlsell = _load_single_catalog(PRICE_CATALOG_AHLSELL)
+    # 1) Ahlsell – kontraktspriser har högst prioritet.
+    #    Delad slimmad lista (price_catalog_ahlsell_parts/) eller gamla enfilen.
+    if catalog_io.ahlsell_available(PRICE_CATALOG_DIR):
+        ahlsell = _rows_to_prices(catalog_io.load_ahlsell_rows(PRICE_CATALOG_DIR))
         merged.update(ahlsell)
         print(
-            f"[pricing] Läste in Ahlsell-prislista {PRICE_CATALOG_AHLSELL.name} "
-            f"({len(ahlsell)} rader).",
+            f"[pricing] Läste in Ahlsell-prislista ({len(ahlsell)} rader).",
             file=sys.stderr,
         )
     else:
         print(
-            f"[pricing] Hittar inte Ahlsell-prislista på {PRICE_CATALOG_AHLSELL}",
+            f"[pricing] Hittar inte Ahlsell-prislista i {PRICE_CATALOG_DIR}",
             file=sys.stderr,
         )
 

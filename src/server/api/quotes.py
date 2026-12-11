@@ -16,6 +16,7 @@ from src.services.favorites import (
 )
 from src.services.material_suggestions import get_material_suggestions
 from src.services.pricing import get_price, price_notice_for, price_quote_line
+from src.services import catalog_io
 
 from src.server.db.session import get_session
 from src.server.models import Quote, QuoteLine, Customer, MissingTaskSegment, MissingTaskSegment
@@ -412,7 +413,7 @@ def _load_article_info_index() -> dict:
             return []
 
     # Prioritet: Ahlsell först för benämning/enhet om samma artikelnummer finns i båda
-    ahlsell = _load_list(Path("knowledge/catalogs/price_catalog_ahlsell.json"))
+    ahlsell = catalog_io.load_ahlsell_rows(Path("knowledge/catalogs"))
     base = _load_list(Path("knowledge/catalogs/price_catalog.json"))
 
     idx: dict = {}
