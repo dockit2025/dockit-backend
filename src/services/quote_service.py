@@ -15,6 +15,7 @@ from src.services.atl_lookup import get_atl_time_minutes
 
 # Prislogik
 from src.services.pricing import get_price, price_notice_for, price_quote_line
+from src.services.smamaterial import append_package, apply_package, split_package_lines
 from src.services.work_profiles import load_work_profiles
 
 # Standardtimpris för arbete (kan ändras på ett ställe)
@@ -299,6 +300,9 @@ def _apply_pricelist_to_material_lines(
             continue
 
         ref = l.get("ref")
+        if str(ref or "").strip().upper() == "SMAMATERIAL-PAKET":
+            # Paketraden prissätts inte via artikelpris; den hanteras av smamaterial.
+            continue
         if not ref:
             continue
 
@@ -475,6 +479,9 @@ def make_draft(*, payload: QuoteDraftIn, session: Session, interpretation_overri
             continue
 
         ref = l.get("ref")
+        if str(ref or "").strip().upper() == "SMAMATERIAL-PAKET":
+            # Paketraden prissätts inte via artikelpris; den hanteras av smamaterial.
+            continue
         if not ref:
             unit_price_existing = float(l.get("unit_price_sek", 0) or 0.0)
             qty_existing = float(l.get("qty", 0) or 0.0)
@@ -518,6 +525,10 @@ def make_draft(*, payload: QuoteDraftIn, session: Session, interpretation_overri
         _apply_markup_to_lines(unpriced, markup_percent, markup_scope)
     else:
         _apply_markup_to_lines(out_lines, markup_percent, markup_scope)
+
+    # 3e) Småmaterialpaket som egen materialrad (efter påslaget, så paketet
+    #     inte får offertens påslag; se smamaterial.py)
+    smamaterial_extra = append_package(out_lines, payload, craftsman_id, customer_id)
 
     # 4) Subtotal (före ROT)
     subtotal = 0.0
@@ -573,6 +584,8 @@ def make_draft(*, payload: QuoteDraftIn, session: Session, interpretation_overri
         "lines": out_lines,
     }
 
+    result.update(smamaterial_extra)
+
     if craftsman_id:
         result["craftsman_id"] = craftsman_id
         result["has_price_warnings"] = any(l.get("price_warning") for l in out_lines)
@@ -587,6 +600,17 @@ def make_draft(*, payload: QuoteDraftIn, session: Session, interpretation_overri
         result["interpretation"] = interpretation
 
     return result
+
+
+def _calc_totals_for_lines(lines) -> Dict[str, float]:
+    """Som _calc_totals men för en lista rader (dict eller modell). Ingen ROT."""
+    subtotal = 0.0
+    for l in lines:
+        get = (lambda k: l.get(k)) if isinstance(l, dict) else (lambda k: getattr(l, k, 0))
+        qty = float(get("qty") or 0)
+        price = float(get("unit_price_sek") or 0)
+        subtotal += qty * price
+    return {"subtotal": subtotal, "rot_discount": 0.0, "total": subtotal}
 
 
 def create_quote(*, payload: QuoteDraftIn, session: Session) -> Quote:
@@ -616,7 +640,19 @@ def create_quote(*, payload: QuoteDraftIn, session: Session) -> Quote:
         session.commit()
         session.refresh(cust)
 
-    totals = _calc_totals(payload)
+    # Småmaterialpaket: lägg till/ersätt/behåll/ta bort paketets rad (högst en).
+    create_customer_id: Optional[str] = (
+        getattr(payload, "customer_email", None) or getattr(payload, "customer_name", None)
+    )
+    create_craftsman_id: Optional[str] = (
+        str(getattr(payload, "craftsman_id", None) or "").strip() or None
+    )
+    create_lines, _ = apply_package(
+        list(payload.lines), payload, create_craftsman_id, create_customer_id,
+        markup_already_applied=False,
+    )
+
+    totals = _calc_totals_for_lines(create_lines)
 
     # Skapa offert
     quote = Quote(
@@ -634,14 +670,17 @@ def create_quote(*, payload: QuoteDraftIn, session: Session) -> Quote:
     session.refresh(quote)
 
     # Skapa rader
-    for l in payload.lines:
-        qty = float(getattr(l, "qty", 0) or 0)
-        price = float(getattr(l, "unit_price_sek", 0) or 0)
+    for l in create_lines:
+        qty = float((l.get("qty") if isinstance(l, dict) else getattr(l, "qty", 0)) or 0)
+        price = float(
+            (l.get("unit_price_sek") if isinstance(l, dict) else getattr(l, "unit_price_sek", 0)) or 0
+        )
+        _get = (lambda k: l.get(k)) if isinstance(l, dict) else (lambda k: getattr(l, k, None))
         ql = QuoteLine(
             quote_id=quote.id,
-            kind=getattr(l, "kind", None),
-            ref=getattr(l, "ref", None),
-            description=getattr(l, "description", None),
+            kind=_get("kind"),
+            ref=_get("ref"),
+            description=_get("description"),
             qty=qty,
             unit_price_sek=price,
             line_total_sek=qty * price,
@@ -667,8 +706,9 @@ def update_quote(*, quote_id: int, payload: QuoteDraftIn, session: Session) -> Q
         q.share_token = secrets.token_urlsafe(32)
 
 
-    # Bygg line-dicts från payload.lines (qty * unit_price)
-    out_lines = _build_lines_from_payload(payload)
+    # Bygg line-dicts från payload.lines (qty * unit_price).
+    # Paketrader hålls utanför påslaget och läggs tillbaka efteråt (se smamaterial.py).
+    out_lines, existing_package_lines = split_package_lines(_build_lines_from_payload(payload))
 
     # line_type + ROT-flagga (krävs för ROT-beräkning)
     for l in out_lines:
@@ -726,6 +766,27 @@ def update_quote(*, quote_id: int, payload: QuoteDraftIn, session: Session) -> Q
     q.rot_discount_sek = float(rot_discount or 0.0)
     q.total_sek = float(total or 0.0)
     session.add(q)
+
+    # Småmaterialpaket: lägg till/ersätt/behåll/ta bort paketets rad (högst en) och räkna om
+    upd_customer_id: Optional[str] = (
+        getattr(payload, "customer_email", None) or getattr(payload, "customer_name", None)
+    )
+    upd_craftsman_id: Optional[str] = (
+        str(getattr(payload, "craftsman_id", None) or "").strip() or None
+    )
+    out_lines, _ = apply_package(
+        out_lines + existing_package_lines, payload, upd_craftsman_id, upd_customer_id,
+        markup_already_applied=True,
+    )
+    subtotal = 0.0
+    for l in out_lines:
+        try:
+            subtotal += float(l.get("line_total_sek", 0) or 0.0)
+        except (TypeError, ValueError):
+            continue
+    total = subtotal - rot_discount
+    q.subtotal_sek = float(subtotal or 0.0)
+    q.total_sek = float(total or 0.0)
 
     # Radera gamla rader och skapa nya
     old_lines = session.exec(select(QuoteLine).where(QuoteLine.quote_id == quote_id)).all()
@@ -919,6 +980,9 @@ def material_draft(*, payload: MaterialDraftIn, session: Session) -> Dict[str, A
             }
         )
 
+    # Småmaterialpaket som egen materialrad (material_draft har inget påslag)
+    smamaterial_extra = append_package(out_lines, payload, craftsman_id, customer_id)
+
     # 3b) line_type + ROT-flagga
     for l in out_lines:
         kind = l.get("kind")
@@ -979,6 +1043,8 @@ def material_draft(*, payload: MaterialDraftIn, session: Session) -> Dict[str, A
         "lines": out_lines,
         "mode": "material",
     }
+
+    result.update(smamaterial_extra)
 
     if craftsman_id:
         result["craftsman_id"] = craftsman_id

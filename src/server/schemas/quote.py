@@ -23,6 +23,10 @@ class QuoteDraftIn(BaseModel):
     hourly_rate: Optional[float] = None
     markup_percent: Optional[float] = None  # 0–100
     markup_scope: Optional[str] = None      # 'work' | 'material' | 'all'
+    # Småmaterialpaket: "small" | "medium" | "large" | null (inget paket).
+    # Ogiltig storlek stoppar inte offerten; då läggs ingen rad till och
+    # svaret får smamaterial_warning.
+    smamaterial_paket: Optional[str] = None
 
 class QuoteDraftOut(BaseModel):
     title: str
@@ -60,6 +64,10 @@ class MaterialDraftIn(BaseModel):
 
     apply_rot: bool = True               # ROT bara på arbete (som vanligt)
     hourly_rate: Optional[float] = None  # om None → default-timpris
+    # Småmaterialpaket: "small" | "medium" | "large" | null (inget paket).
+    # Ogiltig storlek stoppar inte offerten; då läggs ingen rad till och
+    # svaret får smamaterial_warning.
+    smamaterial_paket: Optional[str] = None
 
     # Lista med materialrader som redan är tolkade av material_list_parser
     material_items: List[MaterialItemIn]
