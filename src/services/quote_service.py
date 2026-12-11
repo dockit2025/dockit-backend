@@ -173,17 +173,17 @@ def _build_work_lines_from_interpretation(
     lines: List[Dict[str, Any]] = []
 
     for t in tasks:
-        time_minutes_total = float(t.get("time_minutes_total", 0) or 0)
-        quantity_units = float(t.get("quantity", 0) or 0)
+        # qty på arbetsraden är timmar, aldrig taskens mängd (meter, styck, …).
+        # Saknad eller icke-positiv tid ska bli 0 h och flaggas, så att raden
+        # inte prissätts som om mängden vore timmar (25 m → 25 h).
+        raw_minutes = t.get("time_minutes_total", None)
+        try:
+            time_minutes_total = float(raw_minutes) if raw_minutes not in (None, "") else 0.0
+        except (TypeError, ValueError):
+            time_minutes_total = 0.0
 
-        qty_hours = time_minutes_total / 60.0 if time_minutes_total > 0 else 0.0
-
-        if qty_hours > 0:
-            qty = qty_hours
-        elif quantity_units > 0:
-            qty = quantity_units
-        else:
-            qty = 1.0
+        time_missing = time_minutes_total <= 0
+        qty = 0.0 if time_missing else time_minutes_total / 60.0
 
         label = t.get("label") or t.get("task_id") or "Arbetsmoment"
         text_segment = t.get("text_segment") or ""
@@ -198,6 +198,7 @@ def _build_work_lines_from_interpretation(
             "qty": qty,
             "unit_price_sek": hourly_rate,
             "line_total_sek": line_total,
+            "time_missing": time_missing,
         }
         lines.append(line)
 
