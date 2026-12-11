@@ -32,6 +32,8 @@ class GPTToQuoteDraftRequest(BaseModel):
     hourly_rate: Optional[float] = None
     markup_percent: Optional[float] = None
     markup_scope: Optional[str] = None
+    # None = env DOCKIT_GPT_MATCH_MIN_CONFIDENCE, annars 0,75
+    min_confidence: Optional[float] = None
 
 
 router = APIRouter(
@@ -47,6 +49,7 @@ def build_interpretation_from_gpt_matches(
     segments: List[Dict[str, Any]],
     matches: List[Any],
     all_tasks: List[Dict[str, Any]],
+    min_confidence: Optional[float] = None,
 ) -> Tuple[Dict[str, Any], List[Dict[str, Any]]]:
     """
     Bygger samma interpretation-struktur som free_text_interpreter.interpret_free_text
@@ -59,7 +62,9 @@ def build_interpretation_from_gpt_matches(
     quantity_per_unit x task-quantity själv, precis som för fri text.
     """
     from free_text_interpreter import build_task_result
+    from src.services.gpt_segment_match import assess_gpt_match, resolve_min_confidence
 
+    threshold = resolve_min_confidence(min_confidence)
     tasks_by_id: Dict[str, Dict[str, Any]] = {}
     for t in all_tasks:
         tid = str(t.get("task_id") or "").strip()
@@ -92,21 +97,65 @@ def build_interpretation_from_gpt_matches(
             continue
 
         try:
-            quantity = float(m.get("quantity"))
+            gpt_quantity = float(m.get("quantity"))
         except (TypeError, ValueError):
-            quantity = 1.0
-        if not math.isfinite(quantity) or quantity <= 0:
-            quantity = 1.0
+            gpt_quantity = None
+        if gpt_quantity is not None and (not math.isfinite(gpt_quantity) or gpt_quantity <= 0):
+            gpt_quantity = None
 
+        other_texts = [
+            str(seg.get("segment_text") or "")
+            for seg in segments
+            if seg.get("segment_id") != sid and seg.get("segment_text")
+        ]
+        decision = assess_gpt_match(
+            segment_text=stx,
+            job_text=job_text,
+            gpt_quantity=gpt_quantity,
+            confidence=m.get("confidence"),
+            task_def=task_def,
+            other_segment_texts=other_texts,
+            min_confidence=threshold,
+        )
+        if decision["action"] != "accept":
+            unmatched.append(
+                {
+                    "segment_id": sid,
+                    "segment_text": stx,
+                    "reason": decision["reason"],
+                    "detail": decision["detail"],
+                    "clarification_question": decision["question"],
+                    "matched_task_id": tid,
+                    "confidence": m.get("confidence"),
+                }
+            )
+            continue
+
+        quantity = float(decision["quantity"])
         entry = build_task_result(task_def=task_def, matched_pattern="", text_segment=stx)
         per_unit = float(entry.get("time_minutes_per_unit") or 0.0)
         entry["matched_pattern"] = "gpt_match"
         entry["quantity"] = quantity
-        entry["time_minutes_total"] = per_unit * quantity
         entry["segment_id"] = sid
         entry["match_source"] = "gpt"
         entry["confidence"] = m.get("confidence")
         entry["reason"] = m.get("reason")
+        entry["gpt_quantity"] = gpt_quantity
+        entry["quantity_adjusted"] = bool(decision["quantity_adjusted"])
+        if decision.get("explicit_minutes"):
+            minutes = float(decision["explicit_minutes"])
+            entry["time_minutes_total"] = minutes
+            entry["time_minutes_per_unit"] = minutes / quantity if quantity else minutes
+            entry["time_source"] = "explicit_text"
+            entry["explicit_time_minutes"] = minutes
+        else:
+            entry["time_minutes_total"] = per_unit * quantity
+        if decision.get("materials") is not None:
+            entry["materials"] = decision["materials"]
+        if decision.get("cable_designation"):
+            entry["cable_designation"] = decision["cable_designation"]
+        if decision.get("cable_label"):
+            entry["cable_label"] = decision["cable_label"]
         out_tasks.append(entry)
 
     # Segments som GPT inte returnerade någon match för alls
@@ -131,8 +180,14 @@ def build_interpretation_from_gpt_matches(
             "total_time_minutes": total_time_minutes,
             "total_time_hours": total_time_minutes / 60.0 if total_time_minutes else 0.0,
         },
-        "meta": {"version": "1.0.0", "source": "gpt", "mapping_files": mapping_files},
+        "meta": {
+            "version": "1.0.0",
+            "source": "gpt",
+            "mapping_files": mapping_files,
+            "min_confidence": threshold,
+        },
         "missing_segments": [u["segment_text"] for u in unmatched if u.get("segment_text")],
+        "clarifications": [u for u in unmatched if u.get("clarification_question")],
     }
     return interpretation, unmatched
 
@@ -168,6 +223,7 @@ def gpt_to_quote_draft(payload: GPTToQuoteDraftRequest, session: Session = Depen
         segments=segments,
         matches=matches,
         all_tasks=all_tasks,
+        min_confidence=payload.min_confidence,
     )
 
     # 4) Hela offertmotorn (pris, ROT, markup, material) via override – inga egna lines
@@ -191,5 +247,7 @@ def gpt_to_quote_draft(payload: GPTToQuoteDraftRequest, session: Session = Depen
         "segments": segments,
         "matches": matches,
         "unmatched_segments": unmatched,
+        "clarifications": interpretation.get("clarifications") or [],
+        "min_confidence": (interpretation.get("meta") or {}).get("min_confidence"),
     }
     return result
