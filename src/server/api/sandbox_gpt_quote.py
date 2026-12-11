@@ -41,24 +41,6 @@ router = APIRouter(
 )
 
 
-def _segments_from_workplan(wp: Dict[str, Any]) -> List[Dict[str, Any]]:
-    """Plockar ut [{segment_id, segment_text}] ur ett generate_workplan-svar (som /sandbox/gpt-match-tasks)."""
-    segments: List[Dict[str, Any]] = []
-    wp_segments = wp.get("segments") or []
-    if not isinstance(wp_segments, list):
-        wp_segments = []
-    for idx, item in enumerate(wp_segments, start=1):
-        if isinstance(item, dict):
-            sid = str(item.get("segment_id") or "").strip() or f"wp_{idx:03d}"
-            stx = str(item.get("segment_text") or "").strip()
-        else:
-            sid = f"wp_{idx:03d}"
-            stx = str(item or "").strip()
-        if stx:
-            segments.append({"segment_id": sid, "segment_text": stx})
-    return segments
-
-
 def build_interpretation_from_gpt_matches(
     *,
     job_text: str,
@@ -72,12 +54,11 @@ def build_interpretation_from_gpt_matches(
     segments. Returnerar (interpretation, unmatched).
 
     Tid per enhet (manuell eller ATL) och task-fälten byggs av
-    free_text_interpreter._build_task_result så att tidslogiken inte dupliceras.
+    free_text_interpreter.build_task_result så att tidslogiken inte dupliceras.
     Material skickas vidare orörda (ref, quantity_per_unit, ...); make_draft räknar
     quantity_per_unit x task-quantity själv, precis som för fri text.
     """
-    # Privat helper återanvänds medvetet: den äger manuell/ATL-tidslogiken i interpreter-flödet.
-    from free_text_interpreter import _build_task_result
+    from free_text_interpreter import build_task_result
 
     tasks_by_id: Dict[str, Dict[str, Any]] = {}
     for t in all_tasks:
@@ -117,7 +98,7 @@ def build_interpretation_from_gpt_matches(
         if not math.isfinite(quantity) or quantity <= 0:
             quantity = 1.0
 
-        entry = _build_task_result(task_def=task_def, matched_pattern="", text_segment=stx)
+        entry = build_task_result(task_def=task_def, matched_pattern="", text_segment=stx)
         per_unit = float(entry.get("time_minutes_per_unit") or 0.0)
         entry["matched_pattern"] = "gpt_match"
         entry["quantity"] = quantity
@@ -167,19 +148,17 @@ def gpt_to_quote_draft(payload: GPTToQuoteDraftRequest, session: Session = Depen
     wp = generate_workplan(job_text=job_text, language=payload.language or "sv", context=None)
     if not isinstance(wp, dict):
         wp = {}
-    segments = _segments_from_workplan(wp)
+    from src.services.gpt_segment_match import segments_from_workplan
+    segments = segments_from_workplan(wp)
 
     # 2) Kandidater + GPT task matching mot mappings/
     from src.services.task_library import load_all_tasks_from_mappings
+    from src.services.gpt_segment_match import match_segments_against_tasks
     all_tasks = load_all_tasks_from_mappings()
 
     matches: List[Any] = []
     if segments:
-        from src.services.task_candidates import build_candidates_by_segment
-        from src.services.ai_task_matching import match_segments_to_tasks
-
-        candidates_by_segment = build_candidates_by_segment(segments, all_tasks)
-        match_result = match_segments_to_tasks(segments=segments, candidates_by_segment=candidates_by_segment)
+        match_result = match_segments_against_tasks(segments, all_tasks)
         raw_matches = match_result.get("matches") if isinstance(match_result, dict) else None
         matches = raw_matches if isinstance(raw_matches, list) else []
 

@@ -308,3 +308,60 @@ def test_gpt_to_quote_draft_requires_job_text():
     with pytest.raises(HTTPException) as exc:
         mod.gpt_to_quote_draft(payload=mod.GPTToQuoteDraftRequest(job_text="   "), session=MagicMock())
     assert exc.value.status_code == 400
+
+
+def test_gpt_match_tasks_keeps_workplan_segment_ids_and_unmatched_shape():
+    """Befintlig /sandbox/gpt-match-tasks ska bete sig likadant efter den delade hjälparen."""
+    from fastapi import HTTPException
+    from src.server.api.sandbox import GPTMatchTasksRequest, gpt_match_tasks
+
+    wp = {
+        "segments": [
+            {"segment_id": "seg_001", "segment_text": "byta uttag"},
+            "dra kabel",
+            {"segment_id": "", "segment_text": "   "},
+            {"segment_text": "montera dosa"},
+        ]
+    }
+    matches = {
+        "matches": [
+            {"segment_id": "seg_001", "segment_text": "byta uttag", "matched_task_id": "byta_vagguttag", "needs_new_task": False},
+            {"segment_id": "wp_004", "segment_text": "montera dosa", "matched_task_id": "", "needs_new_task": True},
+        ]
+    }
+    with patch("src.services.ai_workplan.generate_workplan", return_value=wp) as gen, \
+         patch("src.services.task_library.load_all_tasks_from_mappings", return_value=[]) as load_tasks, \
+         patch("src.services.task_candidates.build_candidates_by_segment", return_value={}) as cands, \
+         patch("src.services.ai_task_matching.match_segments_to_tasks", return_value=matches) as match:
+        result = gpt_match_tasks(GPTMatchTasksRequest(job_text="  byt uttag  "))
+
+    gen.assert_called_once_with(job_text="byt uttag", language="sv", context=None)
+    load_tasks.assert_called_once()
+    sent = match.call_args.kwargs["segments"]
+    assert sent == [
+        {"segment_id": "seg_001", "segment_text": "byta uttag"},
+        {"segment_id": "wp_002", "segment_text": "dra kabel"},
+        {"segment_id": "wp_004", "segment_text": "montera dosa"},
+    ]
+    assert cands.call_args.args[0] == sent
+    assert result["matches"] == matches["matches"]
+    assert result["unmatched_segments"] == [
+        {"segment_id": "wp_004", "segment_text": "montera dosa"},
+    ]
+
+    with patch("src.services.ai_workplan.generate_workplan") as gen2, \
+         patch("src.services.ai_task_matching.match_segments_to_tasks", return_value={"matches": []}) as match2:
+        explicit = gpt_match_tasks(GPTMatchTasksRequest(job_text="ignoreras", segments=["  ", "byta uttag"]))
+    gen2.assert_not_called()
+    assert match2.call_args.kwargs["segments"] == [{"segment_id": "ui_002", "segment_text": "byta uttag"}]
+    assert explicit["unmatched_segments"] == []
+
+    with patch("src.services.ai_workplan.generate_workplan", return_value={"segments": []}), \
+         patch("src.services.ai_task_matching.match_segments_to_tasks") as match3:
+        empty = gpt_match_tasks(GPTMatchTasksRequest(job_text="tomt"))
+    match3.assert_not_called()
+    assert empty == {"matches": [], "unmatched_segments": [], "note": "Inga segments att matcha."}
+
+    with pytest.raises(HTTPException) as exc:
+        gpt_match_tasks(GPTMatchTasksRequest())
+    assert exc.value.status_code == 400
