@@ -810,6 +810,9 @@ def material_draft(*, payload: MaterialDraftIn, session: Session) -> Dict[str, A
 
     material_items = getattr(payload, "material_items", []) or []
 
+    # Hantverkaren (rabattbrev/påslag), skild från slutkunden. Valfri.
+    craftsman_id: Optional[str] = (str(getattr(payload, "craftsman_id", None) or "").strip() or None)
+
     out_lines: List[Dict[str, Any]] = []
 
     # 1) Bygg materialrader + underlag för arbetstid
@@ -835,16 +838,32 @@ def material_draft(*, payload: MaterialDraftIn, session: Session) -> Dict[str, A
 
         material_desc = raw or material_ref or "Material"
 
-        out_lines.append(
-            {
-                "kind": "material",
-                "ref": material_ref,
-                "description": material_desc,
-                "qty": qty,
-                "unit_price_sek": unit_price,
-                "line_total_sek": line_total,
-            }
-        )
+        material_line: Dict[str, Any] = {
+            "kind": "material",
+            "ref": material_ref,
+            "description": material_desc,
+            "qty": qty,
+            "unit_price_sek": unit_price,
+            "line_total_sek": line_total,
+        }
+
+        if craftsman_id and ref_for_pricing:
+            # Samma nettopris-/påslagslogik som i make_draft.
+            priced = price_quote_line(
+                craftsman_id=craftsman_id,
+                customer_id=customer_id,
+                article_ref=str(ref_for_pricing),
+            )
+            material_line["unit_price_sek"] = priced["unit_price_sek"]
+            material_line["line_total_sek"] = qty * priced["unit_price_sek"]
+            for k in (
+                "price_source", "price_warning", "wholesaler", "gross_sek",
+                "discount_pct", "discount_source", "net_sek",
+                "markup_pct", "markup_source",
+            ):
+                material_line[k] = priced[k]
+
+        out_lines.append(material_line)
 
         # 2) Work profiles → samla upp hur mycket arbete vi ska göra per task-id
         if not material_ref:
@@ -960,6 +979,13 @@ def material_draft(*, payload: MaterialDraftIn, session: Session) -> Dict[str, A
         "lines": out_lines,
         "mode": "material",
     }
+
+    if craftsman_id:
+        result["craftsman_id"] = craftsman_id
+        result["has_price_warnings"] = any(l.get("price_warning") for l in out_lines)
+        notice = price_notice_for(craftsman_id)
+        if notice:
+            result["price_notice"] = notice
 
     if rot_summary is not None:
         result["rot_summary"] = rot_summary
